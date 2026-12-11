@@ -156,6 +156,10 @@ bash checkdoc/acceptance.sh
 
 ## 坑与来龙去脉
 
+- **这个工具的容差是按"写出来的小数位"算的，不是固定值。** `9.01` 和 `9.02` 在"万亿元"上
+  差 **100 亿**，写死 `0.01` 会把它们判成一致。所以两个数按各自的小数位取容差
+  （默认 `0.5 * 10^-位数`）。如果你要更松/更紧，用 `--tol-rel`。
+  **已知洞**：小数位是从 `repr(float(v))` 数的，`9.10` 会被 repr 成 `9.1`，容差松 10 倍。
 - **Windows 上抓子进程输出必须指定编码。** `subprocess.run(..., text=True)` 用的是
   locale 编码（中文 Windows 上是 GBK），而 git 输出是 UTF-8。中文一进来，Python 的
   reader 线程抛 `UnicodeDecodeError`，`stdout` 变成 `None` 而 `returncode` 仍是 0——
