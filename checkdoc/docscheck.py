@@ -50,9 +50,62 @@ def check(root: pathlib.Path) -> list[str]:
     return problems
 
 
-def main() -> int:
+
+
+# ---- 默认值表：从 argparse 生成，再逐字比对 ----
+DEFAULTS_DOC = "docs/DEFAULTS.md"
+
+
+def _parser():
+    import importlib
+    cli = importlib.import_module("checkdoc.cli")
+    return cli.build_parser() if hasattr(cli, "build_parser") else None
+
+
+def render_defaults(parser) -> str:
+    rows = ["# 参数默认值（由 `python -m checkdoc.docscheck --write-defaults` 生成，别手改）", "",
+            "| 参数 | 默认 |", "| --- | --- |"]
+    for a in parser._actions:                      # noqa: SLF001 - 内部 API，够用
+        if not a.option_strings or a.dest == "help" or "version" in a.option_strings:
+            continue
+        dv = a.default
+        dv = "None" if dv is None else (str(dv) if not hasattr(dv, "name") else str(dv))
+        rows.append(f"| `{a.option_strings[0]}` | `{dv}` |")
+    return "\n".join(rows) + "\n"
+
+
+def check_defaults(root: pathlib.Path) -> list[str]:
+    parser = _parser()
+    if parser is None:
+        return []
+    want = render_defaults(parser)
+    f = root / DEFAULTS_DOC
+    if not f.exists():
+        return [f"{DEFAULTS_DOC}: 不存在（跑 --write-defaults 生成）"]
+    if f.read_text(encoding="utf-8") != want:
+        return [f"{DEFAULTS_DOC}: 与 argparse 不一致（跑 --write-defaults 重新生成）"]
+    return []
+
+
+def write_defaults(root: pathlib.Path) -> int:
+    parser = _parser()
+    if parser is None:
+        print("cli 里没有 build_parser()，无法生成")
+        return 2
+    f = root / DEFAULTS_DOC
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(render_defaults(parser), encoding="utf-8")
+    print("已写", f, f.stat().st_size, "字节")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    import sys
+    argv = list(sys.argv[1:] if argv is None else argv)
     root = pathlib.Path(__file__).resolve().parent.parent
-    problems = check(root)
+    if "--write-defaults" in argv:
+        return write_defaults(root)
+    problems = check(root) + check_defaults(root)
     if not problems:
         print("文档与代码一致：0 处问题")
         return 0

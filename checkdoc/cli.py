@@ -239,7 +239,8 @@ def _run_replay(path: pathlib.Path, out: pathlib.Path | None) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """把参数定义单独拎出来：docscheck 要读默认值，不能靠 repeating。"""
     ap = argparse.ArgumentParser(prog="checkdoc", description="对一份文档做数值验算")
     # day76：README 里写了 --version，先加再验证——不能写了不算
     ap.add_argument("--version", action="version",
@@ -267,6 +268,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="离线重放：读一份 --json 输出（含 items_a/items_b），重算比对，不调模型（day219）")
     ap.add_argument("--selfcheck", action="store_true",
                     help="离线自检：只跑纯函数（比对/归一/单位），不调模型、不要 key（day215）")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
     # day117：`_t0`/`_row0` 原来只定义在 `_run_conflicts` 里，numbers 这条路用它们会 NameError。
     #         放到 main 开头，两个分支各自有一份局部副本也不冲突。
