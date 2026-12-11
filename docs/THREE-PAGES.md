@@ -77,6 +77,8 @@ bash packages/checkdoc/acceptance.sh    # 8 通过 / 0 失败 / 2 跳过
 Agent 开发，到写这份东西时第 288 天。上面这套东西是我一个人从 `requests.post`
 开始写的，没有 mentor，没有 code review。
 
+**投入**：`journal/` 里有 206 篇记了时间账，合计 **485.5 小时**（另有 81 篇格式乱、读不出，所以这是下限）——按每周 40 小时算，约 **3 个月全职**。
+
 **我现在在找什么**：一个能给我 code review 的地方—— junior/外包/兼职都行。
 我能拿出的就是这三页和一仓库的失败记录。
 
