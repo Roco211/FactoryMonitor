@@ -166,6 +166,7 @@ def _conflicts(args) -> int:
 
     # day273：`--auto` 接上自决层。这里只做两件它要求的事（重抽年份 / 放弃），
     #         `split` 还没实现，遇到就退回"出报告"并记一笔。
+    split_used = None
     if args.auto:
         from checkdoc.decide import decide
         from checkdoc.splitter import split_by_paragraph
@@ -194,6 +195,32 @@ def _conflicts(args) -> int:
                     gave_up = d2["why"]
             else:
                 gave_up = "材料里猜不到年份"
+        elif d["action"] == "split" and split_ok:
+            # day285：`split` 从"想要"变成"能做"。只改"一次喂多少"，不改判据。
+            from checkdoc.splitrun import split_extract
+
+            print("[auto] 分段重抽：两侧各按段抽一遍", file=sys.stderr)
+
+            def _ex(t, tag, year=None):
+                return extract_checked(t, tag, year)
+
+            try:
+                ai, sa = split_extract(a_text, "A", target=400, default_year=dy, extractor=_ex)
+                bi, sb = split_extract(b_text, "B", target=400, default_year=dy, extractor=_ex)
+            except RuntimeError as e:
+                return _die_llm(e)
+            a_meta = {"n": len(ai), "tries": [len(ai)], "degraded": sa["degraded"],
+                      "blocks": sa["blocks"], "per_block": sa["per_block"]}
+            b_meta = {"n": len(bi), "tries": [len(bi)], "degraded": sb["degraded"],
+                      "blocks": sb["blocks"], "per_block": sb["per_block"]}
+            m = compare(ai, bi, tag=args.file.stem[:20], tol_rel=args.tol_rel / 100.0)
+            split_used = {"a_blocks": sa["blocks"], "b_blocks": sb["blocks"],
+                          "a_per_block": sa["per_block"], "b_per_block": sb["per_block"]}
+            d2 = decide(a_meta, b_meta, m, have_year=bool(dy), splittable=False)
+            decisions.append({"pass": 2, "split": True, **d2})
+            print(f"[auto] 分段后：{d2['action']} — {d2['why']}", file=sys.stderr)
+            if d2["action"] == "give_up":
+                gave_up = d2["why"]
         elif d["action"] == "give_up":
             gave_up = d["why"]
 
@@ -255,7 +282,9 @@ def _conflicts(args) -> int:
            # day281：`decide` 的输入契约是 (meta_a, meta_b, result)，但 `row` 里从来
            #         没存这两个 meta——拿落盘 JSON 回放，`decide` 只看到 None，
            #         于是一律回"一侧抽不出（None/None）"。存进去，回放才有意义。
-           "meta_a": a_meta, "meta_b": b_meta}
+           "meta_a": a_meta, "meta_b": b_meta,
+           # day285：报告要说清"这份结果是分段抽出来的"
+           "split_used": split_used}
     print(json.dumps(row, ensure_ascii=False, indent=2))
     if args.json:
         _write_json(args.json, row)
