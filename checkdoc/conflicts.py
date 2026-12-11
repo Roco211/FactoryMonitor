@@ -285,7 +285,10 @@ def extract_checked(text: str, tag: str, default_year: str | None = None,
                    "baseline": baseline_n, "years": years, "year_retry": retried_for_year}
 
 
-_REGION_PREFIX = ("浙江省", "江苏省", "杭州市", "全国", "中国", "我省", "该省", "本省")
+_REGION_PREFIX = ("浙江省", "江苏省", "杭州市", "全国", "中国", "我省", "该省", "本省",
+                  # day278：指标对象也算"可以省掉的头"，否则 A 的"地区生产总值增长率"
+                  #         永远配不上 B 的"增长率"。只用于 loose/alias，不进 mismatch。
+                  "地区生产总值", "国内生产总值", "生产总值")
 # day103：时间/口径前缀只给 alias 用，**不进 loose**（loose 会被人当线索，剥多了就是 day63 的 32 条假矛盾）。
 _EXTRA_PREFIX = ("全年", "今年", "本年度", "累计", "年末", "年末累计")
 

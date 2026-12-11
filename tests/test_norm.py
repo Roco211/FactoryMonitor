@@ -1,7 +1,7 @@
 """day277：归一化的边界。剥多一层就多一批假矛盾（day63）。"""
 import unittest
 
-from checkdoc.conflicts import _norm
+from checkdoc.conflicts import _norm, _strip_region
 
 
 class TestNorm(unittest.TestCase):
@@ -22,6 +22,19 @@ class TestNorm(unittest.TestCase):
 
     def test_gdp_is_not_empty(self):
         self.assertNotEqual(_norm("GDP"), "")
+
+
+class TestStripRegion(unittest.TestCase):
+    """day278：指标对象前缀（只影响 loose/alias）。"""
+
+    def test_object_prefix_is_stripped(self):
+        self.assertEqual(_strip_region("地区生产总值增长率"), "增长率")
+
+    def test_region_prefix_still_works(self):
+        self.assertEqual(_strip_region("浙江省地区生产总值"), "地区生产总值")
+
+    def test_unrelated_keys_untouched(self):
+        self.assertEqual(_strip_region("城镇人口"), "城镇人口")
 
 
 if __name__ == "__main__":
