@@ -56,5 +56,22 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(r["action"], "report")
 
 
+class TestNotSplittable(unittest.TestCase):
+    """day275：切不开的材料，不许给 split。"""
+
+    def test_short_material_gives_up_instead_of_split(self):
+        r = decide(meta(3), meta(3), res(pairs=1, only_a=2, only_b=2), splittable=False)
+        self.assertEqual(r["action"], "give_up")
+        self.assertIn("切不开", r["why"])
+
+    def test_unknown_splittable_still_splits(self):
+        r = decide(meta(3), meta(3), res(pairs=1, only_a=2, only_b=2), splittable=None)
+        self.assertEqual(r["action"], "split")
+
+    def test_degraded_also_respects_splittable(self):
+        r = decide(meta(2, degraded=True), meta(9), res(pairs=1), splittable=False)
+        self.assertEqual(r["action"], "give_up")
+
+
 if __name__ == "__main__":
     unittest.main()

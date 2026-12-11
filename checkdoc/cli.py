@@ -167,8 +167,15 @@ def _conflicts(args) -> int:
     #         `split` 还没实现，遇到就退回"出报告"并记一笔。
     if args.auto:
         from checkdoc.decide import decide
+        from checkdoc.splitter import split_by_paragraph
 
-        d = decide(a_meta, b_meta, m, have_year=bool(dy))
+        # day275：切得开吗——决定给不给 split 的前提
+        split_ok = (
+            len(split_by_paragraph(a_text, target_chars=400)) > 1
+            or len(split_by_paragraph(b_text, target_chars=400)) > 1
+        )
+
+        d = decide(a_meta, b_meta, m, have_year=bool(dy), splittable=split_ok)
         decisions.append({"pass": 1, **d})
         print(f"[auto] 第 1 次：{d['action']} — {d['why']}", file=sys.stderr)
         if d["action"] == "retry_year" and dy is None:
@@ -179,7 +186,7 @@ def _conflicts(args) -> int:
                     a_items, a_meta, b_items, b_meta, m = _pass(guess)
                 except RuntimeError as e:
                     return _die_llm(e)
-                d2 = decide(a_meta, b_meta, m, have_year=True)
+                d2 = decide(a_meta, b_meta, m, have_year=True, splittable=split_ok)
                 decisions.append({"pass": 2, "year_used": guess, **d2})
                 print(f"[auto] 第 2 次：{d2['action']} — {d2['why']}", file=sys.stderr)
                 if d2["action"] == "give_up":
