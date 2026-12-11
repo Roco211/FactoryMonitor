@@ -67,6 +67,10 @@ PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" "$py" -m checkdoc.docscheck >/tmp/
 rc=$?
 [ $rc -eq 0 ] && ok "文档与代码一致" || bad "文档与代码不一致" "$(head -3 /tmp/acc_docs.out)"
 
+echo "== 3e README 参数与 --help 一一对应"
+out="$("$py" tools/flags_audit.py 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok "参数 11/11，幽灵 0" || bad "参数对不上" "$(echo "$out" | tail -3)"
+
 echo "== 4 文件不存在（应非零、且不是 traceback）"
 err="$(run "$tmpd/nope.txt" 2>&1 >/dev/null)"; rc=$?
 if [ $rc -eq 127 ]; then bad "缺文件" "127 = 命令都没起来"
