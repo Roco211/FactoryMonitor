@@ -22,8 +22,49 @@ COPY_FILES = ["README.md", "pyproject.toml"]
 # day228：cases 已搬进包里（packages/checkdoc/cases），subtree 会自动带上；
 # 这里保留是为了兼容旧的 publish.py 流程，新流程请用：
 #   git subtree split -P packages/checkdoc -b pub-checkdoc
-COPY_DIRS = [(WS / "checkdoc", "*.py", "checkdoc"), (WS / "cases", "*.md", "cases"),
-             (WS / "cases", "*.json", "cases")]
+# day249：老白名单不再拷贝任何目录。它只有 checkdoc/*.py 和 cases/*，
+# 不含 docs/ ——照它跑会静默漏掉 docs/CAPABILITY.md 和 docs/FAILURES.md。
+# 现在只有一条发布路径：git subtree split -P packages/checkdoc。
+COPY_DIRS = []
+
+
+def _refuse_legacy():
+    if not COPY_DIRS and "--legacy" not in sys.argv:
+        sys.exit("publish.py 的拷贝流程已停用：请用\n"
+                 "  git subtree split -P packages/checkdoc -b pub-checkdoc\n"
+                 "  git push fm pub-checkdoc:checkdoc\n"
+                 "确实要走老流程加 --legacy（会漏 docs/）。")
+
+
+
+def _check_against_remote():
+    """把包里每个文件与远端分支 fm/checkdoc 的同名文件比。"""
+    rel = WS.relative_to(ROOT)
+    subprocess.run(["git", "-C", str(ROOT), "fetch", "fm", "checkdoc"],
+                   capture_output=True, text=True)
+    bad, same = [], 0
+    SKIP = ("__pycache__", "build", "dist", ".pytest_cache", "checkdoc.egg-info")
+    for src in sorted(WS.rglob("*")):
+        if not src.is_file():
+            continue
+        if any(part in SKIP or part.endswith(".egg-info") for part in src.parts):
+            continue
+        if src.suffix in (".pyc", ".whl"):
+            continue
+        r = src.relative_to(WS).as_posix()
+        out = subprocess.run(["git", "-C", str(ROOT), "show", f"fm/checkdoc:{r}"],
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            bad.append((r, "(远端没有这个文件)"))
+            continue
+        if out.stdout.strip() != src.read_text(encoding="utf-8").strip():
+            bad.append((r, "(内容不同)"))
+        else:
+            same += 1
+    for f, why in bad:
+        print(f"不同: {f} {why}")
+    print(f"与远端一致 {same} 个，不同/缺失 {len(bad)} 个")
+    return 0 if not bad else 1
 
 
 def sha(p):
@@ -149,9 +190,17 @@ def paste():
 
 def main():
     args = sys.argv[1:]
+    # 只读子命令（--check/--paste/--diff）不拷贝文件，照旧可用
+    readonly = {"--check", "--paste", "--diff"}
+    if not (args and args[0] in readonly):
+        _refuse_legacy()
     if args and args[0] == "--paste":
         return paste()
     if args and args[0] == "--check":
+        # day249：老 clone（PUB）已经跟远端分叉，拿它比会报假差异。
+        # 改成直接比远端分支 fm/checkdoc。
+        return _check_against_remote()
+    if args and args[0] == "--check-old":
         bad = diff()
         # main 分支的 README 也纳入比对（day205：不然又是一份没人管的真相）
         if LANDING.exists():
