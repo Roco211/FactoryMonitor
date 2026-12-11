@@ -28,10 +28,10 @@ checkdoc 材料.txt --max-chars 400
 - 不认新闻稿：散文里的数字之间没有算式关系。
 
 ## 四个案例（都带原样输出）
-- [`cases/01-cap-撞顶.md`](../../cases/01-cap-撞顶.md)：预算不够时正文为空，但计费已发生
-- [`cases/02-day-差2.md`](../../cases/02-day-差2.md)：检查器自己崩在缺文件上
-- [`cases/03-gbk-html.md`](../../cases/03-gbk-html.md)：GBK 页面被静默读成乱码
-- 案例 04（空数组）：**未能稳定复现**，见 [`cases/README.md`](../../cases/README.md)
+- [`cases/01-cap-撞顶.md`](cases/01-cap-撞顶.md)：预算不够时正文为空，但计费已发生
+- [`cases/02-day-差2.md`](cases/02-day-差2.md)：检查器自己崩在缺文件上
+- [`cases/03-gbk-html.md`](cases/03-gbk-html.md)：GBK 页面被静默读成乱码
+- 案例 04（空数组）：**未能稳定复现**，见 [`cases/README.md`](cases/README.md)
 
 ## 能力边界（写在这里，免得别人白试）
 - 只抽"同句/相邻句"里的算式，跨段落的推算不做。

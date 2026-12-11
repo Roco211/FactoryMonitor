@@ -19,10 +19,11 @@ ROOT = WS.parent.parent                                # 工作区根
 PUB = ROOT / "sandbox" / "day189" / "pub"              # 发布克隆
 DST = PUB / "checkdoc"
 COPY_FILES = ["README.md", "pyproject.toml"]
-# cases 在工作区根目录，不在包里（发布时进 checkdoc/cases/）
-COPY_DIRS = [(WS / "checkdoc", "*.py", "checkdoc"), (ROOT / "cases", "*.md", "cases"),
-             # day219：重放用的 JSON 样例也要一起发出去，别人没 key 才能复现数字
-             (ROOT / "cases", "*.json", "cases")]
+# day228：cases 已搬进包里（packages/checkdoc/cases），subtree 会自动带上；
+# 这里保留是为了兼容旧的 publish.py 流程，新流程请用：
+#   git subtree split -P packages/checkdoc -b pub-checkdoc
+COPY_DIRS = [(WS / "checkdoc", "*.py", "checkdoc"), (WS / "cases", "*.md", "cases"),
+             (WS / "cases", "*.json", "cases")]
 
 
 def sha(p):

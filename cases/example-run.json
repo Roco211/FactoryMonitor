@@ -1,0 +1,182 @@
+{
+  "a": "sandbox\\day101\\syn_a.txt",
+  "b": "sandbox\\day101\\syn_b.txt",
+  "n_a": 6,
+  "n_b": 6,
+  "diag": {
+    "secs": 50.4,
+    "calls": 2,
+    "out_tokens": 4493,
+    "cost": 0.002763,
+    "failed_calls": 0,
+    "tries": [
+      [
+        6
+      ],
+      [
+        6
+      ]
+    ],
+    "degraded": [
+      false,
+      false
+    ]
+  },
+  "pairs": [
+    {
+      "key": "全国人口",
+      "year": "2024",
+      "a": 140828,
+      "b": 140828,
+      "a_quote": "全国人口 140828 万人",
+      "b_quote": "全国人口 140828 万人"
+    },
+    {
+      "key": "人口减少量",
+      "year": "2024",
+      "a": 139,
+      "b": 139,
+      "a_quote": "比上年末减少 139 万人",
+      "b_quote": "比 2023 年末减少 139 万人"
+    },
+    {
+      "key": "城镇人口",
+      "year": "2024",
+      "a": 94350,
+      "b": 94358,
+      "a_quote": "城镇常住人口 94350 万人",
+      "b_quote": "城镇常住人口 94358 万人"
+    },
+    {
+      "key": "城镇人口占比",
+      "year": "2024",
+      "a": 67.0,
+      "b": 67.0,
+      "a_quote": "占全国人口的 67.0%",
+      "b_quote": "占比 67.0%"
+    },
+    {
+      "key": "出生率",
+      "year": "2024",
+      "a": 6.77,
+      "b": 6.77,
+      "a_quote": "出生率 6.77‰",
+      "b_quote": "出生率 6.77‰"
+    }
+  ],
+  "mismatch": [
+    {
+      "key": "城镇人口",
+      "year": "2024",
+      "a": 94350,
+      "b": 94358,
+      "a_quote": "城镇常住人口 94350 万人",
+      "b_quote": "城镇常住人口 94358 万人"
+    }
+  ],
+  "unverified": [],
+  "other_time": [],
+  "only_a": [
+    "出生人口"
+  ],
+  "only_b": [
+    "全年出生人口"
+  ],
+  "loose": [],
+  "alias": [
+    {
+      "key_a": "出生人口",
+      "key_b": "全年出生人口",
+      "value": 954
+    }
+  ],
+  "warn": null,
+  "items_a": [
+    {
+      "quantity": "全国人口",
+      "year": "2024",
+      "value": 140828,
+      "quote": "全国人口 140828 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "人口减少量",
+      "year": "2024",
+      "value": 139,
+      "quote": "比上年末减少 139 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "城镇常住人口",
+      "year": "2024",
+      "value": 94350,
+      "quote": "城镇常住人口 94350 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "城镇人口占比",
+      "year": "2024",
+      "value": 67.0,
+      "quote": "占全国人口的 67.0%",
+      "year_from": "item"
+    },
+    {
+      "quantity": "出生人口",
+      "year": "2024",
+      "value": 954,
+      "quote": "全年出生人口 954 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "出生率",
+      "year": "2024",
+      "value": 6.77,
+      "quote": "出生率 6.77‰",
+      "year_from": "item"
+    }
+  ],
+  "items_b": [
+    {
+      "quantity": "全国人口",
+      "year": "2024",
+      "value": 140828,
+      "quote": "全国人口 140828 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "人口减少量",
+      "year": "2024",
+      "value": 139,
+      "quote": "比 2023 年末减少 139 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "城镇常住人口",
+      "year": "2024",
+      "value": 94358,
+      "quote": "城镇常住人口 94358 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "城镇人口占比",
+      "year": "2024",
+      "value": 67.0,
+      "quote": "占比 67.0%",
+      "year_from": "item"
+    },
+    {
+      "quantity": "全年出生人口",
+      "year": "2024",
+      "value": 954,
+      "quote": "全年出生人口 954 万人",
+      "year_from": "item"
+    },
+    {
+      "quantity": "出生率",
+      "year": "2024",
+      "value": 6.77,
+      "quote": "出生率 6.77‰",
+      "year_from": "item"
+    }
+  ]
+}
