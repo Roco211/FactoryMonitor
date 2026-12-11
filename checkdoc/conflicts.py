@@ -100,7 +100,7 @@ def _norm(q: str) -> str:
 
 
 def _year(y, value=None) -> str:
-    """只认 19xx/20xx 的四位数；**和值本身相等的不算年份**。
+    r"""只认 19xx/20xx 的四位数；**和值本身相等的不算年份**。
 
     day92：模型把 `year` 填成了数值本身（6670），`re.search(r"\d{4}")` 照抄，
     于是 6670 vs 6669 被当成 "6670 年 vs 2024 年" 丢进 other_time，真矛盾消失。

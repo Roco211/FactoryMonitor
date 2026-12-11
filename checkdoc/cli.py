@@ -32,6 +32,35 @@ except Exception:
 _BAD_PUNCT = set("،؛؟٬٫")  # 阿拉伯逗号等，模型偶尔会吐出来
 
 
+
+# day131：day129 在真材料上撞了 502，打出来的是一整段 JSON 加一句 "an empty reply"。
+#         那不是给人看的。这里把最常见的两种翻译成人话，其余照旧原样抛。
+_LLM_HINTS = (
+    ("empty reply",
+     "模型返回了空内容——多半是输出预算全花在思考上（材料越长越容易）。"
+     "先把 --max-chars 调小（比如 600）再试。"),
+    ("502",
+     "网关 502，不是参数写错。重试一次通常就好；连续两次就换短一点的材料。"),
+)
+
+
+def _llm_hint(exc):
+    s = str(exc)
+    for key, hint in _LLM_HINTS:
+        if key in s:
+            return hint
+    return None
+
+
+def _die_llm(exc):
+    """打印原始错误 + 人话提示，返回退出码 6。"""
+    print(f"调用模型失败：{exc}", file=sys.stderr)
+    h = _llm_hint(exc)
+    if h:
+        print(h, file=sys.stderr)
+    return 6
+
+
 def _read(path: pathlib.Path) -> str:
     # day83：GBK 存的文件读成 utf-8 只会得到一堆乱码，数字还在，模型却抽不出式子，
     #        报错只写"抽不出式子"——分不清是编码还是内容。先 utf-8 再 gbk。
@@ -73,13 +102,22 @@ def _conflicts(args) -> int:
 
     _t0 = time.perf_counter()
     _row0 = llm.ledger_total()["rows"]
-    a_text = _read(args.file)[: args.max_chars * 4]
-    b_text = _read(args.other)[: args.max_chars * 4]
-    print(f"读入 A {len(a_text)} 字 / B {len(b_text)} 字", file=sys.stderr)
+    # day128：跟 numbers 那条路对齐——截断必须说出来（day127 在真材料上吃过这个亏）。
+    _fa, _fb = _read(args.file), _read(args.other)
+    a_text = _fa[: args.max_chars * 4]
+    b_text = _fb[: args.max_chars * 4]
+    if len(a_text) < len(_fa) or len(b_text) < len(_fb):
+        print(f"读入 A {len(a_text)}/{len(_fa)} 字 / B {len(b_text)}/{len(_fb)} 字"
+              f"（超出部分未处理，--max-chars 可调）", file=sys.stderr)
+    else:
+        print(f"读入 A {len(a_text)} 字 / B {len(b_text)} 字", file=sys.stderr)
 
     dy = None if args.no_year else args.year
-    a_items, a_meta = extract_checked(a_text, args.file.stem[:20], default_year=dy)
-    b_items, b_meta = extract_checked(b_text, args.other.stem[:20], default_year=dy)
+    try:
+        a_items, a_meta = extract_checked(a_text, args.file.stem[:20], default_year=dy)
+        b_items, b_meta = extract_checked(b_text, args.other.stem[:20], default_year=dy)
+    except RuntimeError as e:
+        return _die_llm(e)
     print(f"抽到 A {a_meta['n']} 条 / B {b_meta['n']} 条 "
           f"(tries {a_meta['tries']}/{b_meta['tries']})", file=sys.stderr)
 
@@ -147,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kind", choices=["numbers", "conflicts"], default="numbers",
                     help="numbers：验一份文档里的算式；conflicts：两份材料对同一批量的陈述")
     ap.add_argument("--max-chars", type=int, default=1500,
-                    help="单次送给模型的材料上限（字）；默认 1500，读文件时按 4 倍字符截断")
+                    help="单次送给模型的材料上限（字）；默认 1500，读文件时按 4 倍字符截断。散文/长表格容易 502，建议 800 以内")
     ap.add_argument("--json", type=pathlib.Path, help="把完整结果写成 JSON（含 diag）")
     ap.add_argument("--no-year", action="store_true",
                     help="不把 --year 当默认年份：条目没写年就记 ?（day94）")
@@ -182,15 +220,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.kind == "conflicts":
         return _conflicts(args)
 
-    text = _read(args.file)[: args.max_chars]
-    print(f"读入 {len(text)} 字", file=sys.stderr)
+    # day127：第一次在真材料上被"静默截断"咬到——2500 字只读 1500，人不知道后面被丢了。
+    full = _read(args.file)
+    text = full[: args.max_chars]
+    if len(text) < len(full):
+        print(f"读入 {len(text)} 字 / 原文 {len(full)} 字"
+              f"（后 {len(full) - len(text)} 字未处理，--max-chars 可调）", file=sys.stderr)
+    else:
+        print(f"读入 {len(text)} 字", file=sys.stderr)
     # day83：GBK 文件读成乱码时，原来只会说"抽不出式子"——分不清是没式子还是没读对。
     if not any(ch.isdigit() for ch in text):
         print(f"这段文本里一个数字都没有（{args.file} {len(text)} 字）"
               f"——多半是编码不对，或者本来就不是数据文", file=sys.stderr)
         return 5
 
-    eqs = extract(text, tag=args.file.stem[:20], v2=args.cross_sentence)
+    try:
+        eqs = extract(text, tag=args.file.stem[:20], v2=args.cross_sentence)
+    except RuntimeError as e:
+        return _die_llm(e)
     print(f"抽出 {len(eqs)} 条式子", file=sys.stderr)
     if not eqs:
         print("抽不出式子", file=sys.stderr)

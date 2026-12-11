@@ -1,5 +1,10 @@
 # checkdoc
 
+> 这个分支（`checkdoc`）是**独立工具**，与本仓库的 `main`（工厂监控）没有任何关系。
+> 想看主项目请切回 `main`。
+
+文中偶尔出现 `dayNN`（如 day87、day108），那是我自己第 N 天的实验编号，对使用没有意义，**跳过即可**。
+
 **一句话**：给它一份带数字的文档，它把里头的算式抄下来、自己算一遍，告诉你哪条对不上。
 
 **给谁**：要核对报告/年报/新闻稿里数字的人。
@@ -29,6 +34,31 @@ n_eq 2  false [1]
 - **任何要核对两份材料里同一组数字的人**：年报与新闻稿、两种口径的统计表、翻译前后。
 - **不适合**：需要"判断这句话是不是事实"的场合。它只做算术与同量比对，不做事实核查。
 
+## 为什么这样写（给要改这份 README 的人）
+
+1. **首屏三行**：是什么、给谁、不做什么。读者在前三行决定要不要往下看。
+2. **例子必须能自造**：所有示例的数据都由读者自己 `Set-Content` 生成，不指向任何人的目录。
+   （day125 之前有三处指向我自己的 `sandbox\`，陌生人第一条就卡。）
+3. **承认不稳定**：免费端点那条写着"偶发 502 与空回复"。不写，第一次失败的人会以为工具坏了。
+4. **不承诺它做不到的事**：它只验算术和同量比对，不判断"这句话是不是事实"。这条写在第一屏。
+
+**注意边界**：对**叙述型文本**（新闻稿、历史段落、散文），它可能**一条都抽不出**——
+它找的是"可验算的算式"，不是"数字"。下面有个对照：
+
+## 它要的是算式，不是数字
+
+同一个数字，换个写法，结果完全不同：
+
+| 材料原句 | 它做什么 |
+| --- | --- |
+| `营业收入 1240 万元，同比增长 18%` | 抽出 1 条（`1051 × 1.18 = 1240`，验算） |
+| `旅游业总收入 1240 亿元，占 GDP 的 3.2%` | 抽出 1 条（占比验算） |
+| `1366 年，朱元璋攻陷杭州` | **什么也不做**——没有可验算的关系 |
+| `距今八千年` | **什么也不做** |
+
+所以拿它去查一篇新闻稿"数字对不对"，多半会得到 `抽不出式子`（退出码 4）。
+这不是故障；它不会为了给你一条结果而编一个算式。
+
 ## 怎么装
 
 ```powershell
@@ -36,13 +66,24 @@ pip install -e packages\checkdoc     # 可选；不装也能用 python -m checkd
 python -m checkdoc --help
 ```
 
-需要 Python 3.11+ 与一个能用的端点（`DEEPSEEK_BASE_URL` + `DEEPSEEK_API_KEY`，
-或 `sandbox\toolkit\llm_endpoint_pollinations.json` 那条免费匿名路）。
+需要 Python 3.11+ 与一个能用的模型端点，二选一：
+
+- **自己的 key**（推荐）：设两个环境变量，`DEEPSEEK_BASE_URL`、`DEEPSEEK_API_KEY`。
+- **免费匿名端点**：`http://text.pollinations.ai/openai`，不需要 key，但**不稳定**
+  （我这边实测偶发 502 与空回复）。仅供先跑通看看，别拿它做正事。
+
+只要这两个变量之一能通，`python -m checkdoc --help` 就会列出所有开关。
 
 ## 一个最小例子
 
+自己造一个三行的文件（不要去找任何人的目录）：
+
 ```powershell
-python -m checkdoc sandbox\day84\tiny.txt --json out.json
+@'
+上半年营收 2487 万元，占总营收的 38.0%。
+总营收 6548 万元。
+'@ | Set-Content tiny.txt -Encoding utf8
+python -m checkdoc tiny.txt --json out.json
 ```
 
 ```
@@ -83,10 +124,24 @@ pip install --no-deps --target $env:TEMP\checkdoc_test packages\checkdoc
 cd C:\; $env:PYTHONPATH="$env:TEMP\checkdoc_test"; python -c "import checkdoc.verify"
 ```
 
-## 三分钟验收（这是 day108 的真实输出，不是我编的）
+## 三分钟验收（下面是真实输出，不是我编的）
+
+先把两份材料造出来（不用找任何人的目录）：
 
 ```powershell
-checkdoc sandbox\day87\seg_a.txt sandbox\day87\seg_b_tab.txt --kind conflicts --json out.json --year 2024
+@'
+2024 年浙江省地区生产总值 9.01 万亿元，同比增长 5.0%。
+2024 年末全省常住人口 6670 万人。
+'@ | Set-Content seg_a.txt -Encoding utf8
+
+@'
+2024 年地区生产总值（万亿元）9.02
+2024 年末常住人口（万人）6669
+'@ | Set-Content seg_b.txt -Encoding utf8
+```
+
+```powershell
+python -m checkdoc seg_a.txt seg_b.txt --kind conflicts --json out.json --year 2024
 ```
 
 ```json
