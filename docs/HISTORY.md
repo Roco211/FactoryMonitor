@@ -280,3 +280,11 @@ python sandbox\day112\cli_regress.py
 
 `http=404` 不能证明"没发布"——可能只是**路径写错**。day226 我就这么误判过：分支布局带
 `checkdoc/` 前缀，我探的是不带前缀的路径。
+
+## 0.1.8（2027-07-30）
+
+- `cases/` 搬进包里并发布（此前 README 链的目录**从未提交**，远端一直 404）。
+- `--replay` 缺文件时打印仓库里 `cases/` 的地址（wheel 不带样例数据）。
+- `acceptance.sh` 增加"相对链接全部存在"一步；脚本转 LF（CRLF 会让 `set -o pipefail` 报
+  `invalid option name`）。
+- 发布后验真：`raw` 有 CDN 缓存，字节数 1-2 分钟内可能是旧的。

@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
                          "并抓到了那处 9 倍错；没有基数时不编）")
     ap.add_argument("--year", type=int,
                     help="材料整体属于哪一年；条目自己没写年份时用它（day88 接通）")
-    ap.add_argument("--replay", type=pathlib.Path,
+    ap.add_argument("--replay", type=pathlib.Path,  # 缺文件会打印仓库地址（样例不在 wheel 里）
                     help="离线重放：读一份 --json 输出（含 items_a/items_b），重算比对，不调模型（day219）")
     ap.add_argument("--selfcheck", action="store_true",
                     help="离线自检：只跑纯函数（比对/归一/单位），不调模型、不要 key（day215）")

@@ -70,3 +70,9 @@ $ git push --dry-run origin HEAD:refs/heads/checkdoc
 To C:\Roco Agent Space          ← 不是 github
 ```
 `git clone <本地路径>` 会把 `origin` 设成那个路径。**推之前先看 `push --dry-run` 打出来的 "To ..."。**
+
+## 案例 04（空数组）现在怎么手工看
+
+它不稳定复现，但**结论可以重放**：`checkdoc --replay cases/example-run.json`。
+那份 JSON 是当时真实调用落下来的（`items_a/items_b/pairs/loose/alias/unverified`），
+重放只跑判定、不花钱，能看到 `blocks`/`tiers` 照样算出来。
