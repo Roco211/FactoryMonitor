@@ -50,6 +50,13 @@ def decide(meta_a, meta_b, result, have_year=False, splittable=None):
 
     # 5a. day281：配得极少、单边极多——不是粒度，是**两份材料覆盖的量不重叠**。
     #     这种材料怎么切都配不上，切分是错的方向。
+    # day286：这里原来是个死锁——`no_common_ground` 要求 pairs 少，`split` 要求 pairs 多，
+    #         而"名字对不上"正好卡在中间：配不上 3 对就永远进不了 split，
+    #         可 split 本来是唯一能救"名字对不上"的动作。
+    #         判据改成：**有 loose 匹配就不算"没有共同量"**，交给 split 去试。
+    loose_n = len(result.get("loose") or [])
+    if pairs <= 2 and (oa + ob) >= 10 and loose_n >= 2:
+        return _split(f"只有 {pairs} 对配上，但有 {loose_n} 组前缀相近（可能是同一量换了叫法）")
     if pairs <= 2 and (oa + ob) >= 10:
         return {"action": "give_up",
                 "why": f"两份材料覆盖的量几乎不重叠（A {oa} 条 / B {ob} 条只有 {pairs} 对配上），"

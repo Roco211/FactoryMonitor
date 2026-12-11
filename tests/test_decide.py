@@ -11,12 +11,14 @@ def meta(n, degraded=False):
     return {"n": n, "tries": [n], "degraded": degraded}
 
 
-def res(pairs=0, unverified=0, only_a=0, only_b=0):
+def res(pairs=0, unverified=0, only_a=0, only_b=0, loose=0):
     return {
         "pairs": [{"key": f"k{i}", "a": 1, "b": 1} for i in range(pairs)],
         "unverified": [{"key": f"u{i}"} for i in range(unverified)],
         "only_a": [f"a{i}" for i in range(only_a)],
         "only_b": [f"b{i}" for i in range(only_b)],
+        # day286：`decide` 现在要看 loose——它是"名字换了叫法"的唯一证据
+        "loose": [{"key": f"l{i}", "a": 1, "b": 1} for i in range(loose)],
     }
 
 
@@ -85,6 +87,19 @@ class TestNoCommonGround(unittest.TestCase):
         # 条目少的时候，还是按"粒度"处理
         r = decide(meta(3), meta(3), res(pairs=1, only_a=2, only_b=2))
         self.assertEqual(r["action"], "split")
+
+
+class TestLooseBeatsNoCommonGround(unittest.TestCase):
+    """day286：有 loose 匹配时不许判 no_common_ground，要交给 split。"""
+
+    def test_loose_rescues_split(self):
+        r = decide(meta(12), meta(10), res(pairs=2, only_a=12, only_b=10, loose=4))
+        self.assertEqual(r["action"], "split")
+        self.assertIn("前缀", r["why"])
+
+    def test_no_loose_still_gives_up(self):
+        r = decide(meta(12), meta(10), res(pairs=2, only_a=12, only_b=10, loose=0))
+        self.assertEqual(r["action"], "give_up")
 
 
 if __name__ == "__main__":
