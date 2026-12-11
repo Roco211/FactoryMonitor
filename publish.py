@@ -52,13 +52,17 @@ def _check_against_remote():
         if src.suffix in (".pyc", ".whl"):
             continue
         r = src.relative_to(WS).as_posix()
+        # day250：text=True 会用 locale 编码（Windows 上是 GBK）解码 git 的 UTF-8 输出，
+        # 中文一进来 reader 线程就 UnicodeDecodeError，stdout 变 None、returncode 还是 0。
+        # 踩过一次：--check 报"没给输出"，其实是解码炸了。
         out = subprocess.run(["git", "-C", str(ROOT), "show", f"fm/checkdoc:{r}"],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace")
         if out.returncode != 0:
             bad.append((r, "(远端没有这个文件)"))
             continue
         remote = out.stdout
-        if remote is None:                       # day250：为什么是 None 我没查清，先不炸
+        if remote is None:
             bad.append((r, "(git show 没给输出)"))
             continue
         if remote.strip() != src.read_text(encoding="utf-8").strip():
