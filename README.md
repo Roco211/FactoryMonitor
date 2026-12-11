@@ -5,6 +5,7 @@
 
 我发布的工具在 **`checkdoc` 分支**：
 
+- 当前版本：0.1.1（2027-07-05）
 - 说明与用法：https://github.com/Roco211/FactoryMonitor/tree/checkdoc/checkdoc
 - 安装：
   ```
