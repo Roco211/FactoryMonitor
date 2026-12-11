@@ -34,3 +34,39 @@ unverified 0   mismatch 0
 ```
 差的 0.01 在"万亿"上是 **100 亿元**。原来代码里写死 `<= 0.01` 就算一致——
 **它替材料消了三个月的灾**。
+
+## 4. 散文喂进去，502 说 "empty reply"
+
+`--max-chars 2500` 喂 2500 字维基体散文，一次 340 秒后返回：
+```
+502 Server Error: Bad Gateway ... {"error": "an empty reply was received from the upstream (the request's limit was 15000 tokens)"}
+```
+**换一份同长度的散文又不复现（32 秒、0 条、rc=4）。** 所以 README 里那句"散文可能直接 502"
+是按这个现象写的，不是通用规律。
+
+## 5. 桩打不进 `cli`：`extract_checked` 是函数内 import
+
+想用 monkeypatch 验"真 502 时会不会打人话"，第一版：
+```
+AttributeError: module 'checkdoc.cli' has no attribute 'extract_checked'
+```
+`cli.py` 在 `_conflicts()` 内部才 `from checkdoc.conflicts import extract_checked`。
+要 patch 得打源头模块 `checkdoc.conflicts.extract_checked`。
+
+## 6. 一个躺了十几天的 SyntaxWarning
+
+```
+conflicts.py:105: SyntaxWarning: invalid escape sequence '\d'
+```
+`_year` 的 docstring 里写了 `re.search(r"\d{4}")`，docstring 自身不是 raw 字符串。
+加 `r` 前缀，用 `python -W error::SyntaxWarning -c "import checkdoc"` 验收。
+
+## 7. clone 出来的 `origin` 是本地路径
+
+在副本里演练发布：
+```
+$ git push --dry-run origin HEAD:refs/heads/checkdoc
+   5fa2a56..31237bd  HEAD -> checkdoc
+To C:\Roco Agent Space          ← 不是 github
+```
+`git clone <本地路径>` 会把 `origin` 设成那个路径。**推之前先看 `push --dry-run` 打出来的 "To ..."。**

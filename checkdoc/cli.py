@@ -41,6 +41,10 @@ _LLM_HINTS = (
      "先把 --max-chars 调小（比如 600）再试。"),
     ("502",
      "网关 502，不是参数写错。重试一次通常就好；连续两次就换短一点的材料。"),
+    # day150：day149 新加的 RuntimeError 里没有 "empty reply"/"502" 这两个词，
+    #         所以它掉到 _die_llm 却一句提示都没有——报错清楚，人还是不知道该干什么。
+    ("都空",
+     "三轮都空：输出预算一直不够。把 --max-chars 调小（比如 600），或者把材料切两段分别跑。"),
 )
 
 
@@ -58,28 +62,40 @@ def _die_llm(exc):
     h = _llm_hint(exc)
     if h:
         print(h, file=sys.stderr)
+    else:
+        # day151：表里没有对应键的错误（今天实测 `socket timeout after 400s`）原来只有原文、
+        #         一句提示都没有。宁可给一句"不知道，但你可以先这么试"，也别让人对着原文干瞪眼。
+        print("这一条我没见过对应的提示（错误原文在上面）。"
+              "先做两件事：把 --max-chars 调小一半重试一次；还是不行就换个时间再跑，"
+              "并把上面那行原文抄进 issue。", file=sys.stderr)
     return 6
 
 
+def _decode(path: pathlib.Path) -> str:
+    """day184：day83 的编码修复只覆盖了非 html 分支。
+    GBK 的 .html 仍然走 `read_text(encoding="utf-8", errors="replace")`——
+    33 字节读成 22 个乱码字，然后报"抽不出式子（不是故障）"。
+    现在两支共用这一处：utf-8 → gbk → gb18030。"""
+    raw = path.read_bytes()
+    for enc in ("utf-8", "gbk", "gb18030"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    print(f"这个文件既不是 utf-8 也不是 gbk: {path}", file=sys.stderr)
+    raise SystemExit(2)
+
+
 def _read(path: pathlib.Path) -> str:
-    # day83：GBK 存的文件读成 utf-8 只会得到一堆乱码，数字还在，模型却抽不出式子，
-    #        报错只写"抽不出式子"——分不清是编码还是内容。先 utf-8 再 gbk。
     if path.suffix.lower() not in {".html", ".htm"}:
-        raw = path.read_bytes()
-        for enc in ("utf-8", "gbk"):
-            try:
-                return raw.decode(enc)
-            except UnicodeDecodeError:
-                continue
-        print(f"这个文件既不是 utf-8 也不是 gbk: {path}", file=sys.stderr)
-        raise SystemExit(2)
+        return _decode(path)
     if path.suffix.lower() in {".html", ".htm"}:
-        raw = path.read_text(encoding="utf-8", errors="replace")
+        raw = _decode(path)
         raw = re.sub(r"(?s)<script.*?</script>", " ", raw)
         raw = re.sub(r"(?s)<style.*?</style>", " ", raw)
         raw = re.sub(r"<[^>]+>", " ", raw)
         return re.sub(r"\s+", " ", raw.replace("&nbsp;", " ")).strip()
-    return path.read_text(encoding="utf-8", errors="replace")
+    return _decode(path)
 
 
 def _write_json(path: pathlib.Path, row: dict) -> None:
@@ -152,6 +168,9 @@ def _conflicts(args) -> int:
         "secs": round(time.perf_counter() - _t0, 1),
         "calls": len(_rows),
         "out_tokens": sum(int(r.get("out_tokens") or 0) for r in _rows),
+        # day144：每个 run 多少钱一直靠"调用数×中位数"推，账本就在手边却不读
+        "cost": round(sum(float(r.get("actually") or 0) for r in _rows), 6),
+        "failed_calls": sum(1 for r in _rows if r.get("failed")),
         "tries": [a_meta["tries"], b_meta["tries"]],
         "degraded": [a_meta["degraded"], b_meta["degraded"]],
     }
@@ -174,12 +193,50 @@ def _conflicts(args) -> int:
     return 0
 
 
+def _run_replay(path: pathlib.Path, out: pathlib.Path | None) -> int:
+    """day219：别人 clone 下来、没有 key，也能复现我报告里的那些数字。"""
+    if not path.exists():
+        print(f"找不到文件: {path}", file=sys.stderr)
+        return 2
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as e:                      # noqa: BLE001
+        print(f"不是合法 JSON: {path} ({type(e).__name__}: {e})", file=sys.stderr)
+        return 2
+    from .conflicts import compare          # cli 里 compare 一直是局部 import
+
+    if not isinstance(data, dict):
+        print(f"这份 JSON 顶层不是对象（是 {type(data).__name__}），没法重放: {path}", file=sys.stderr)
+        return 2
+
+    a = data.get("items_a") or []
+    b = data.get("items_b") or []
+    if not a and not b:
+        print(f"这份 JSON 里没有 items_a/items_b，没法重放: {path}", file=sys.stderr)
+        return 2
+    m = compare(a, b)
+    stored = data.get("mismatch")
+    print(f"重放 {path}")
+    print(f"  n_a={len(a)} n_b={len(b)} pairs={len(m['pairs'])} mismatch={len(m['mismatch'])} "
+          f"loose={len(m['loose'])} alias={len(m['alias'])} "
+          f"other_time={len(m['other_time'])} unverified={len(m['unverified'])}")
+    if isinstance(stored, list):
+        ok = len(stored) == len(m["mismatch"])
+        print(f"  落盘时 mismatch={len(stored)} → {'一致' if ok else '不一致'}")
+    for x in m["mismatch"]:
+        print(f"  ! {x['key']} {x['a']} vs {x['b']}")
+    if out:
+        _write_json(out, {"replay": str(path), "n_a": len(a), "n_b": len(b), **m})
+        print(f"  已写 {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="checkdoc", description="对一份文档做数值验算")
     # day76：README 里写了 --version，先加再验证——不能写了不算
     ap.add_argument("--version", action="version",
                     version=f"checkdoc {__import__('checkdoc').__version__}")
-    ap.add_argument("file", type=pathlib.Path)
+    ap.add_argument("file", type=pathlib.Path, nargs="?")
     ap.add_argument("other", type=pathlib.Path, nargs="?",
                     help="--kind conflicts 时的第二份材料")
     ap.add_argument("--kind", choices=["numbers", "conflicts"], default="numbers",
@@ -198,11 +255,28 @@ def main(argv: list[str] | None = None) -> int:
                          "并抓到了那处 9 倍错；没有基数时不编）")
     ap.add_argument("--year", type=int,
                     help="材料整体属于哪一年；条目自己没写年份时用它（day88 接通）")
+    ap.add_argument("--replay", type=pathlib.Path,
+                    help="离线重放：读一份 --json 输出（含 items_a/items_b），重算比对，不调模型（day219）")
+    ap.add_argument("--selfcheck", action="store_true",
+                    help="离线自检：只跑纯函数（比对/归一/单位），不调模型、不要 key（day215）")
     args = ap.parse_args(argv)
     # day117：`_t0`/`_row0` 原来只定义在 `_run_conflicts` 里，numbers 这条路用它们会 NameError。
     #         放到 main 开头，两个分支各自有一份局部副本也不冲突。
     _t0 = time.perf_counter()
     _row0 = llm.ledger_total()["rows"]
+
+    # day215：装完不联网也要能证明"代码没坏"
+    if args.selfcheck:
+        from .selfcheck import run
+        return run()
+
+    if args.replay:
+        return _run_replay(args.replay, args.json)
+
+    if args.file is None:
+        ap.print_usage(sys.stderr)
+        print("缺文件：要么给一个文件，要么用 --selfcheck", file=sys.stderr)
+        return 2
 
     # day83：传目录 / 无权限 / 不可读时，原来会甩 PermissionError 的 traceback。
     if not args.file.exists():
@@ -240,7 +314,14 @@ def main(argv: list[str] | None = None) -> int:
         return _die_llm(e)
     print(f"抽出 {len(eqs)} 条式子", file=sys.stderr)
     if not eqs:
-        print("抽不出式子", file=sys.stderr)
+        # day152：以前一律说"抽不出式子"，读的人会以为工具坏了。可两种材料都长这样：
+        #         (a) 里面根本没有可验算的等式（一个值 + 一个增速，基数不在材料里）；
+        #         (b) 工具真没读进去。
+        #         材料里有数字时，(a) 远比 (b) 常见——把这句话说清楚。
+        print("抽不出式子（这份材料里没有能验算的等式）", file=sys.stderr)
+        if any(ch.isdigit() for ch in text):
+            print("它有数字，但没有「两个以上数值之间的关系」（比如只有一个值和一个增速、"
+                  "基数不在材料里）——这是正常结果，不是故障。", file=sys.stderr)
         return 4
 
     rows = verify(eqs)
@@ -255,6 +336,9 @@ def main(argv: list[str] | None = None) -> int:
         "secs": round(time.perf_counter() - _t0, 1),
         "calls": len(_rows),
         "out_tokens": sum(int(r.get("out_tokens") or 0) for r in _rows),
+        # day144：每个 run 多少钱一直靠"调用数×中位数"推，账本就在手边却不读
+        "cost": round(sum(float(r.get("actually") or 0) for r in _rows), 6),
+        "failed_calls": sum(1 for r in _rows if r.get("failed")),
         "tries": None,          # numbers 分支没有塌缩重试，day98 那套只用在 conflicts
         "degraded": None,
     }

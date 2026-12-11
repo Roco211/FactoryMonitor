@@ -28,7 +28,15 @@ def _result_num(computed):
     以前 firstnum 取的是**第一个**数（3.2），于是"模型说对"的式子全被记成可疑。
     改成取最后一个 = / ≈ 之后的那个数。"""
     tail = re.split(r"[=≈]", str(computed or ""))[-1]
-    return firstnum(tail) or firstnum(computed)
+    t = tail.strip()
+    # day153：day152 撞见模型把 computed 写成 `'.1240?'`，`firstnum` 从里面抠出 1240，
+    #         于是"数字碰巧对上"被记成 ok=True —— 那不是验算，是字符串巧合。
+    #         现在要求"算出来的那个数"必须**顶格出现在结果位置**：
+    #         有 `=`/`≈` 就取最后一个之后，没有就整串，但必须以数字（或正负号）开头。
+    #         老数据里 `'14.0884%'`、`'37.0968%'` 这种"只给结果"的写法仍然放行。
+    if not re.match(r"[-+]?\d", t):
+        return None
+    return firstnum(t) or firstnum(computed)
 
 def _call(eqs):
     body = "\n".join(f"{i+1}. {e}" for i, e in enumerate(eqs))

@@ -55,8 +55,11 @@ SYS = (
     "quantity 写这个量叫什么，12 字以内，**不要写它出自哪一段**；"
     # day107：旧措辞是 "只写 4 位数字…材料没说就填 null，不要猜"——实测模型倾向直接 null。
     #         改成"先说为什么能定，再给数字"，并把"段落开头的年份管整段"讲明。
-    "year 先看材料开头或这一段开头有没有「2024 年末」「2023 年」这类字样，有就把它说的年份照抄成 4 位数字"
-    "（它管的是整段，不是只管子句）；整段确实一个字都没提年份，才填 null；"
+    # day224：材料里出现「Q3」「上半年」「2024Q3」时，旧 prompt 只认 4 位年份 → 时间信息整条丢掉，
+    #         compare 只能走"缺年份"分支塞进 unverified（day144 的 2/2 就是这么来的）。
+    "year 照抄材料里的时间标记：能确定年份的写 4 位数字（「2024 年末」→ 2024）；"
+    "只说了季度/半年的照抄成「Q3」「上半年」「2024Q3」这样的短标记（它管的是整段，不是只管子句）；"
+    "整段确实一个字都没提时间，才填 null；"
     "value 只写数字（元、%、万人都不带单位）；quote 抄原文 20 字以内。只输出 JSON。"
 )
 
@@ -99,6 +102,10 @@ def _norm(q: str) -> str:
     return q
 
 
+# day146：缺年份的哨兵值。之前 _year 里三处硬编码 "?"，另有一处局部 MISS
+# 从没用上——同一件事四种写法。
+MISS = "?"
+
 def _year(y, value=None) -> str:
     r"""只认 19xx/20xx 的四位数；**和值本身相等的不算年份**。
 
@@ -106,22 +113,44 @@ def _year(y, value=None) -> str:
     于是 6670 vs 6669 被当成 "6670 年 vs 2024 年" 丢进 other_time，真矛盾消失。
     """
     if y is None or y == "":
-        return "?"
-    m = re.search(r"\b(19|20)\d{2}\b", str(y))
+        return MISS
+    # day224 发现：`` 在 Python 里是 Unicode 词的边界，「2024年末」中"4"和"年"都是词字符，
+    # 没有边界 → 匹配失败 → 整年被判成缺失。这就是那 9% 里的一部分。
+    m = re.search(r"(?<!\d)(19|20)\d{2}(?!\d)", str(y))
     if not m:
-        return "?"
+        # day224：季度/半年这类非年度时点。以前一律 MISS，于是「Q3 1240」和「Q3 1340」
+        # 被判成"缺年份"塞进 unverified；现在留着当标签比（同一标签才比数值）。
+        lab = re.sub(r"\s+", "", str(y))
+        if re.fullmatch(r"(Q[1-4]|上半年|下半年|H[12])", lab, flags=re.I):
+            return "L:" + lab.upper()
+        return MISS
     yv = m.group(0)
     if value is not None:
         try:
             if str(value).strip().replace(",", "") == yv:
-                return "?"
+                return MISS
         except Exception:
             pass
     return yv
 
 
+def _cap_for(text: str) -> int:
+    """day148：输出预算按材料长度给，不再统一 16000。
+
+    day147 的探针：成功的任务对 cap 不敏感（598/581/643 三档几乎一样），
+    失败的任务按 cap 上界计费——cap 2000 的 502 只要 $0.0024，cap 16000 的要 $0.0192。
+    所以小材料给小预算：省的是失败时的钱和等待时间，不是"少想一点"。
+    """
+    n = len(text or "")
+    if n <= 600:
+        return 3000
+    if n <= 2000:
+        return 6000
+    return 12000
+
+
 def extract_items(text: str, tag: str, default_year: str | None = None,
-                  insist_year: bool = False) -> list[dict]:
+                  insist_year: bool = False, max_tokens: int | None = None) -> list[dict]:
     """抽 (quantity, year, value, quote)。
 
     default_year: **默认 None。别轻易传。**
@@ -149,19 +178,35 @@ def extract_items(text: str, tag: str, default_year: str | None = None,
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": f"材料：\n{text}"},
     ]
-    r, ep, billed = agent_run.call(
-        msgs,
-        [],
-        None,
-        ep_name="proxy",
-        extra={
-            "max_tokens": 16000,
-            "response_format": {"type": "json_schema", "json_schema": SCHEMA},
-        },
-        timeout=400,
-    )
-    body = json.loads(r["choices"][0]["message"].get("content") or "{}")
-    u = r.get("usage") or {}
+    # day149：cap 撞顶不是 502，是 finish="length" + 空 content（探针 cap=200 实测）。
+    # 撞了就翻倍重试，最多三轮（今天实测 cap=400 也会空，一次翻倍不够）；三轮都空才抛，别让 JSONDecodeError 冒充"材料没问题"。
+    cap = max_tokens or _cap_for(text)
+    last = None
+    for attempt in (1, 2, 3):
+        r, ep, billed = agent_run.call(
+            msgs,
+            [],
+            None,
+            ep_name="proxy",
+            extra={
+                "max_tokens": cap,
+                "response_format": {"type": "json_schema", "json_schema": SCHEMA},
+            },
+            timeout=400,
+        )
+        ch = r["choices"][0]
+        content = ch["message"].get("content") or ""
+        u = r.get("usage") or {}
+        if content.strip().startswith("{"):
+            break
+        print(f"[items:{tag}#{attempt}] cap={cap} finish={ch.get('finish_reason')} 空回复，翻倍重试",
+              file=sys.stderr)
+        last = (cap, ch.get("finish_reason"), u.get("completion_tokens"))
+        cap = min(24000, cap * 2)
+    else:
+        raise RuntimeError(
+            f"抽取三轮都空（最后 cap={last[0]} finish={last[1]} out={last[2]}）——这是预算/截断问题，不是材料没内容")
+    body = json.loads(content)
     print(
         f"[items:{tag}] n={len(body.get('items') or [])} out={u.get('completion_tokens')} "
         f"cost=${agent_run.metrics(r, 0)['cost']:.6f}",
@@ -169,7 +214,7 @@ def extract_items(text: str, tag: str, default_year: str | None = None,
     )
     got = body.get("items") or []
     for it in got:
-        if _year(it.get("year")) == "?":
+        if _year(it.get("year")) == MISS:
             if default_year:
                 it["year"] = default_year
                 it["year_from"] = "doc"
@@ -218,12 +263,12 @@ def extract_checked(text: str, tag: str, default_year: str | None = None,
         degraded = True
     # day106：塌缩检测只管"条数"，不管"年份全空"。
     #          day105 那段"2024 年末…" B 侧 3/3 年份 None，条数一条不少，检测完全没反应。
-    years = sum(1 for it in items if _year(it.get("year"), it.get("value")) != "?")
+    years = sum(1 for it in items if _year(it.get("year"), it.get("value")) != MISS)
     # day108：材料里**根本没有年份字样**时，追问只会白花一次钱（实测 $0.0004/次）。
     _has_year_word = bool(re.search(r"(19|20)\d{2}\s*年|(19|20)\d{2}\s*年末", text))
     if items and years == 0 and max_retry >= 0 and _has_year_word:
         items2 = extract_items(text, f"{tag}#y", default_year, insist_year=True)
-        years2 = sum(1 for it in items2 if _year(it.get("year"), it.get("value")) != "?")
+        years2 = sum(1 for it in items2 if _year(it.get("year"), it.get("value")) != MISS)
         tries.append(len(items2))
         if years2 > years:
             items = items2
@@ -286,7 +331,6 @@ def compare(a_items, b_items, tag: str = "conflicts", tol_rel: float = 0.0) -> d
     for it in B:
         mb.setdefault(_norm(it["quantity"]), []).append(it)
 
-    MISS = "?"
     pairs, mismatch, other_time, only_a, unverified = [], [], [], [], []
     for k, va in ma.items():
         if k not in mb:
@@ -329,7 +373,7 @@ def compare(a_items, b_items, tag: str = "conflicts", tol_rel: float = 0.0) -> d
             e["values_a"].append(ea)
         if p["b"] not in e["values_b"]:
             e["values_b"].append(p["b"])
-        e["missing"].add(p.get("missing", "?"))
+        e["missing"].add(p.get("missing", MISS))
     for e in _merged.values():
         e["missing"] = "both" if "both" in e["missing"] else "|".join(sorted(e["missing"]))
         # day73：所有 A 值都跟 B 值不等时，给一句弱提示（不是判定）

@@ -168,7 +168,12 @@ def call(messages, tools, use_cassette, ep_name=None, extra=None, timeout=None):
                               json=payload, timeout=timeout)
         except Exception as e:                      # day46: 连不上/超时也要记账
             _ledger_append_failed(0, payload, f"{type(e).__name__}: {e}")
-            raise
+            # day194：陌生人第一跑最可能撞这里——裸 traceback 会让人以为程序坏了。
+            base = url.rsplit("/v1/", 1)[0]
+            raise RuntimeError(
+                f"连不上模型端点 {base}（{type(e).__name__}）。"
+                "检查 DEEPSEEK_BASE 与网络；没有端点就不要把带数字的文本喂给它。"
+            ) from None
         if r.status_code != 200:
             _ledger_append_failed(r.status_code, payload, r.text[:300])
             raise RuntimeError(f"{r.status_code} {r.text[:300]}")
