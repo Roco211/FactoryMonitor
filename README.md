@@ -20,24 +20,12 @@
 **不做什么**：不判断"这句话是不是事实"，只做算术与同量比对。
 
 ## 三十秒例子
-
-
-```powershell
-python -m checkdoc 三季报.txt --cross-sentence
+不用 key、不联网：
+```bash
+bash demo.sh
 ```
-
-```
-n_eq 2  false [1]
-[('4.1%', '37.0968%', False), ('14.1%', '14.0884%', True)]
-```
-
-材料写"研发投入 4,600 万元，占营收的 4.1%"，营收 1.24 亿——实算是 **37.1%**，差 9 倍。
-这条错误是加 `--cross-sentence` 才抓到的（基数在上一句，见「已知的限制」）。
-
-
-对一份材料做数值验算：把写出来的算式抄下来、自己算一遍、比一比对不对。
-两份材料时，还能对同一批"量"的两次陈述比一比（`--kind conflicts`）。
-
+输出两步：回放一份跑过的结果；再把「它为什么没报那一条」的差值打出来。
+完整验收（8 项，零 key）：`bash acceptance.sh`
 
 ## 给谁用
 
@@ -178,6 +166,9 @@ bash checkdoc/acceptance.sh
   差 **100 亿**，写死 `0.01` 会把它们判成一致。所以两个数按各自的小数位取容差
   （默认 `0.5 * 10^-位数`）。如果你要更松/更紧，用 `--tol-rel`。
   **已知洞**：小数位是从 `repr(float(v))` 数的，`9.10` 会被 repr 成 `9.1`，容差松 10 倍。
+- **`.sh` 必须是 LF 行尾。** 仓库里有 `.gitattributes`（`*.sh text eol=lf`），
+  即使本机 `core.autocrlf=true` 也强制 checkout 成 LF。没有它，`bash acceptance.sh`
+  会报 `set: pipefail: invalid option name`——看起来像脚本语法错，其实是行尾。
 - **Windows 上抓子进程输出必须指定编码。** `subprocess.run(..., text=True)` 用的是
   locale 编码（中文 Windows 上是 GBK），而 git 输出是 UTF-8。中文一进来，Python 的
   reader 线程抛 `UnicodeDecodeError`，`stdout` 变成 `None` 而 `returncode` 仍是 0——

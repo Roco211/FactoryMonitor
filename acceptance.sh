@@ -15,6 +15,7 @@ if [ -z "$py" ]; then
 fi
 if [ -z "$py" ]; then bad "找不到 python/python3"; echo; echo "结果: $pass 通过 / $fail 失败 / $skip 跳过"; exit 1; fi
 echo "      用 $py ($($py -V 2>&1))"
+echo "      用 $py ($($py -V 2>&1))"
 
 echo "== 1 装（可跳过）"
 if "$py" -m pip --version >/dev/null 2>&1; then
@@ -77,9 +78,16 @@ if [ $rc -eq 127 ]; then bad "缺文件" "127 = 命令都没起来"
 elif [ $rc -ne 0 ] && ! echo "$err" | grep -q "Traceback"; then ok "缺文件 非零且无 traceback"
 else bad "缺文件" "rc=$rc err=$(echo "$err" | head -1)"; fi
 
+echo "== 3f demo.sh 能跑（零 key、零联网）"
+if bash "$here/demo.sh" >/tmp/demo.out 2>&1; then
+  if grep -q "pairs=5" /tmp/demo.out && grep -q "差 8" /tmp/demo.out; then ok "demo.sh 两步都出结果"; else bad "demo.sh 输出不对" "$(tail -3 /tmp/demo.out)"; fi
+else
+  bad "demo.sh 退出码非 0" "$(tail -3 /tmp/demo.out)"
+fi
 echo "== 5 联网路径"
 skp "需要 DEEPSEEK_API_KEY（--json 真跑一次会花钱），验收里不跑"
 
 echo
+
 echo "结果: $pass 通过 / $fail 失败 / $skip 跳过"
 [ $fail -eq 0 ] || exit 1
