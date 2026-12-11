@@ -57,7 +57,11 @@ def _check_against_remote():
         if out.returncode != 0:
             bad.append((r, "(远端没有这个文件)"))
             continue
-        if out.stdout.strip() != src.read_text(encoding="utf-8").strip():
+        remote = out.stdout
+        if remote is None:                       # day250：为什么是 None 我没查清，先不炸
+            bad.append((r, "(git show 没给输出)"))
+            continue
+        if remote.strip() != src.read_text(encoding="utf-8").strip():
             bad.append((r, "(内容不同)"))
         else:
             same += 1
