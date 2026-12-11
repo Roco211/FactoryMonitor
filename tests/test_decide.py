@@ -73,5 +73,19 @@ class TestNotSplittable(unittest.TestCase):
         self.assertEqual(r["action"], "give_up")
 
 
+class TestNoCommonGround(unittest.TestCase):
+    """day281：覆盖不重叠 ≠ 切分粒度不同。"""
+
+    def test_no_common_ground_when_lopsided(self):
+        r = decide(meta(21), meta(18), res(pairs=2, only_a=19, only_b=16))
+        self.assertEqual(r["action"], "give_up")
+        self.assertIn("不重叠", r["why"])
+
+    def test_few_items_still_split(self):
+        # 条目少的时候，还是按"粒度"处理
+        r = decide(meta(3), meta(3), res(pairs=1, only_a=2, only_b=2))
+        self.assertEqual(r["action"], "split")
+
+
 if __name__ == "__main__":
     unittest.main()

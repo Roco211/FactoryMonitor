@@ -37,5 +37,19 @@ class TestStripRegion(unittest.TestCase):
         self.assertEqual(_strip_region("城镇人口"), "城镇人口")
 
 
+class TestDigitBoundary(unittest.TestCase):
+    """day281：`0-15岁` 不许变成 `015岁`。"""
+
+    def test_range_keeps_separator(self):
+        self.assertEqual(_norm("0-15岁人口"), "0-15岁人口")
+
+    def test_dash_variants_unify(self):
+        self.assertEqual(_norm("0—15岁人口"), _norm("0-15岁人口"))
+        self.assertEqual(_norm("0~15岁人口"), _norm("0-15岁人口"))
+
+    def test_year_like_number_untouched(self):
+        self.assertEqual(_norm("2024年"), "2024年")
+
+
 if __name__ == "__main__":
     unittest.main()

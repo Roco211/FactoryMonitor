@@ -251,7 +251,11 @@ def _conflicts(args) -> int:
            "warn": _warn or _auto_warn(decisions),
            "decisions": decisions,
            # day72：报告不带 items，出现"没配上"时查不出来源
-           "items_a": m["items_a"], "items_b": m["items_b"]}
+           "items_a": m["items_a"], "items_b": m["items_b"],
+           # day281：`decide` 的输入契约是 (meta_a, meta_b, result)，但 `row` 里从来
+           #         没存这两个 meta——拿落盘 JSON 回放，`decide` 只看到 None，
+           #         于是一律回"一侧抽不出（None/None）"。存进去，回放才有意义。
+           "meta_a": a_meta, "meta_b": b_meta}
     print(json.dumps(row, ensure_ascii=False, indent=2))
     if args.json:
         _write_json(args.json, row)

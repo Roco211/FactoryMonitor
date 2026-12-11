@@ -48,7 +48,14 @@ def decide(meta_a, meta_b, result, have_year=False, splittable=None):
     if pairs and unv / max(pairs, 1) >= 0.5:
         return _split(f"配对 {pairs} 条里 {unv} 条年份未确认，比例过高")
 
-    # 5. 一堆单边条目：名字没对齐，分段重抽比整篇重抽更容易对上
+    # 5a. day281：配得极少、单边极多——不是粒度，是**两份材料覆盖的量不重叠**。
+    #     这种材料怎么切都配不上，切分是错的方向。
+    if pairs <= 2 and (oa + ob) >= 10:
+        return {"action": "give_up",
+                "why": f"两份材料覆盖的量几乎不重叠（A {oa} 条 / B {ob} 条只有 {pairs} 对配上），"
+                       f"不是切分粒度问题"}
+
+    # 5b. 一堆单边条目：名字没对齐，分段重抽比整篇重抽更容易对上
     if pairs and (oa + ob) >= 2 * pairs:
         return _split(f"单边条目 {oa}+{ob} 远多于配对 {pairs}，两侧切分粒度不同")
 
