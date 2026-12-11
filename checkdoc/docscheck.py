@@ -92,9 +92,9 @@ def check_defaults(root: pathlib.Path) -> tuple[list[str], str]:
         return [], "argparse 的内部结构变了（拿不到 _actions），跳过默认值检查"
     f = root / DEFAULTS_DOC
     if not f.exists():
-        return [f"{DEFAULTS_DOC}: 不存在（跑 --write-defaults 生成）"], ""
+        return [f"{DEFAULTS_DOC}: 不存在（跑 `python -m checkdoc.docscheck --write-defaults` 生成）"], ""
     if f.read_text(encoding="utf-8") != want:
-        return [f"{DEFAULTS_DOC}: 与 argparse 不一致（跑 --write-defaults 重新生成）"], ""
+        return [f"{DEFAULTS_DOC}: 与 argparse 不一致（跑 `python -m checkdoc.docscheck --write-defaults` 重新生成）"], ""
     return [], ""
 
 
@@ -108,7 +108,9 @@ def write_defaults(root: pathlib.Path) -> int:
         return 2
     f = root / DEFAULTS_DOC
     f.parent.mkdir(exist_ok=True)
-    f.write_text(render_defaults(parser), encoding="utf-8")
+    # day283：不传 newline 时 Path.write_text 在 Windows 上写 CRLF，
+    #         git 每次都要"下一次触碰转 LF"，仓库里就会出现莫名的换行 diff。
+    f.write_text(render_defaults(parser), encoding="utf-8", newline="\n")
     print("已写", f, f.stat().st_size, "字节")
     return 0
 

@@ -3,6 +3,7 @@
 | 参数 | 默认 |
 | --- | --- |
 | `--version` | `==SUPPRESS==` |
+| `--auto` | `False` |
 | `--kind` | `numbers` |
 | `--max-chars` | `1500` |
 | `--json` | `None` |
