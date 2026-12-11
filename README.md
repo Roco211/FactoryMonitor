@@ -155,6 +155,12 @@ bash checkdoc/acceptance.sh
 见 [`cases/`](cases/)。每篇都是我自己撞出来的 bug，带原样输出。
 
 ## 坑与来龙去脉
+
+- **Windows 上抓子进程输出必须指定编码。** `subprocess.run(..., text=True)` 用的是
+  locale 编码（中文 Windows 上是 GBK），而 git 输出是 UTF-8。中文一进来，Python 的
+  reader 线程抛 `UnicodeDecodeError`，`stdout` 变成 `None` 而 `returncode` 仍是 0——
+  报错信息里看不到"解码失败"，只看到一个莫名其妙的 `None`。
+  本项目 `publish.py` 里 11 处调用都写了 `encoding="utf-8", errors="replace"`。
 容差、精度、成本、限制、为什么这样写——都在 [`docs/HISTORY.md`](docs/HISTORY.md)。
 
 ## 测试有效性怎么验（`--selfcheck` 不只是跑绿）

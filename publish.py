@@ -41,7 +41,7 @@ def _check_against_remote():
     """把包里每个文件与远端分支 fm/checkdoc 的同名文件比。"""
     rel = WS.relative_to(ROOT)
     subprocess.run(["git", "-C", str(ROOT), "fetch", "fm", "checkdoc"],
-                   capture_output=True, text=True)
+                   capture_output=True, text=True, encoding="utf-8", errors="replace")
     bad, same = [], 0
     SKIP = ("__pycache__", "build", "dist", ".pytest_cache", "checkdoc.egg-info")
     for src in sorted(WS.rglob("*")):
@@ -114,14 +114,14 @@ def publish_landing(msg):
         return 0
     wt = PUB.parent / "_landing_wt"
     subprocess.run(["git", "-C", str(PUB), "worktree", "remove", "--force", str(wt)],
-                   capture_output=True, text=True)
+                   capture_output=True, text=True, encoding="utf-8", errors="replace")
     r = subprocess.run(["git", "-C", str(PUB), "worktree", "add", "-B", "fixlanding",
-                        str(wt), "fm/main"], capture_output=True, text=True)
+                        str(wt), "fm/main"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         print("worktree 失败:", r.stderr.strip()[-300:])
         return 1
     head = subprocess.run(["git", "-C", str(wt), "rev-parse", "--abbrev-ref", "HEAD"],
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     if head != "fixlanding":
         print(f"分支不对（{head}），不写文件")
         return 1
@@ -129,14 +129,14 @@ def publish_landing(msg):
     subprocess.run(["git", "-C", str(wt), "add", "README.md"], capture_output=True)
     c = subprocess.run(["git", "-C", str(wt), "-c", "user.name=Roco", "-c",
                         "user.email=roco@local", "commit", "-m", msg],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if c.returncode:
         print("main 无变化")
     p = subprocess.run(["git", "-C", str(wt), "push", "fm", "fixlanding:main"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     print("push main:", (p.stdout or p.stderr).strip().splitlines()[-1])
     sha = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
-                         capture_output=True, text=True).stdout.strip()[:7]
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()[:7]
     subprocess.run(["git", "-C", str(PUB), "worktree", "remove", "--force", str(wt)],
                    capture_output=True)
     print("main 新 SHA:", sha, "→ 验证用", 
@@ -213,7 +213,7 @@ def main():
         # main 分支的 README 也纳入比对（day205：不然又是一份没人管的真相）
         if LANDING.exists():
             cur = subprocess.run(["git", "-C", str(PUB), "show", "fm/main:README.md"],
-                                 capture_output=True, text=True).stdout
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
             if cur.strip() != LANDING.read_text(encoding="utf-8").strip():
                 bad.append((LANDING, PUB / "(main:README.md)"))
         for s, t in bad:
@@ -228,20 +228,20 @@ def main():
         t.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(s, t)
     r = subprocess.run(["git", "-C", str(PUB), "add", "-A", "checkdoc"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         print("git add 失败:", r.stderr[-400:])
         return 1
     r = subprocess.run(["git", "-C", str(PUB), "-c", "user.name=Roco",
                         "-c", "user.email=roco@local", "commit", "-m", msg],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     out = (r.stdout or r.stderr).strip()
     print(out.splitlines()[-1] if out else "")
     # 没有改动不算失败（day205：不然 main 永远轮不到同步）
     if r.returncode and "nothing to commit" not in out and "无文件要提交" not in out:
         return 1
     r = subprocess.run(["git", "-C", str(PUB), "push", "fm", "checkdoc"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     print("push:", (r.stdout or r.stderr).strip().splitlines()[-1])
     if r.returncode:
         return 1
