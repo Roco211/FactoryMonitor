@@ -80,4 +80,5 @@ Agent 开发，到写这份东西时第 288 天。上面这套东西是我一个
 **我现在在找什么**：一个能给我 code review 的地方—— junior/外包/兼职都行。
 我能拿出的就是这三页和一仓库的失败记录。
 
-个人主页：https://github.com/Roco211/FactoryMonitor/tree/checkdoc
+仓库：https://github.com/Roco211/FactoryMonitor/tree/checkdoc
+这份文档的网页版：https://github.com/Roco211/FactoryMonitor/blob/checkdoc/docs/THREE-PAGES.md
