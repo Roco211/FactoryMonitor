@@ -1,0 +1,60 @@
+"""day272：自决层的判据测试。全离线，无 key。
+
+每个案例写清"为什么该这么决定"——因为这一层的对错只能由人来定。
+"""
+import unittest
+
+from checkdoc.decide import decide
+
+
+def meta(n, degraded=False):
+    return {"n": n, "tries": [n], "degraded": degraded}
+
+
+def res(pairs=0, unverified=0, only_a=0, only_b=0):
+    return {
+        "pairs": [{"key": f"k{i}", "a": 1, "b": 1} for i in range(pairs)],
+        "unverified": [{"key": f"u{i}"} for i in range(unverified)],
+        "only_a": [f"a{i}" for i in range(only_a)],
+        "only_b": [f"b{i}" for i in range(only_b)],
+    }
+
+
+class TestDecide(unittest.TestCase):
+    def test_degraded_splits(self):
+        # 抽取塌了，先别归因
+        r = decide(meta(2, degraded=True), meta(9), res(pairs=1))
+        self.assertEqual(r["action"], "split")
+
+    def test_zero_pairs_no_year_retries_year(self):
+        # 两侧各有东西却 0 配对：最可能是年份没读出来
+        r = decide(meta(6), meta(6), res(0, 0, 6, 6), have_year=False)
+        self.assertEqual(r["action"], "retry_year")
+
+    def test_zero_pairs_with_year_gives_up(self):
+        # 补过年份还是 0 配对，再重试就是烧钱
+        r = decide(meta(6), meta(6), res(0, 0, 6, 6), have_year=True)
+        self.assertEqual(r["action"], "give_up")
+
+    def test_empty_side_gives_up(self):
+        # 一侧抽不出，换年份没用
+        r = decide(meta(0), meta(6), res())
+        self.assertEqual(r["action"], "give_up")
+
+    def test_many_unverified_splits(self):
+        # 配上了但一半判不了，重来
+        r = decide(meta(8), meta(8), res(pairs=6, unverified=4))
+        self.assertEqual(r["action"], "split")
+
+    def test_many_one_sided_splits(self):
+        # 单边条目远多于配对：两侧切分粒度不同
+        r = decide(meta(10), meta(10), res(pairs=4, unverified=0, only_a=5, only_b=4))
+        self.assertEqual(r["action"], "split")
+
+    def test_clean_reports(self):
+        r = decide(meta(6), meta(6), res(pairs=5, unverified=0, only_a=1))
+        self.assertEqual(r["action"], "report")
+
+
+if __name__ == "__main__":
+    unittest.main()
