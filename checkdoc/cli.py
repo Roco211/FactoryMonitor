@@ -193,10 +193,18 @@ def _conflicts(args) -> int:
     return 0
 
 
+_CASES_HINT = (
+    "样例数据不在 wheel 里（只发代码）。仓库里有一份：\n"
+    "  https://github.com/Roco211/FactoryMonitor/tree/checkdoc/cases\n"
+    "clone 下来再 `checkdoc --replay cases/example-run.json`；或给它一个 --json 文件。"
+)
+
 def _run_replay(path: pathlib.Path, out: pathlib.Path | None) -> int:
     """day219：别人 clone 下来、没有 key，也能复现我报告里的那些数字。"""
     if not path.exists():
         print(f"找不到文件: {path}", file=sys.stderr)
+        if "case" in str(path).replace("\\", "/") or path.suffix == ".json":
+            print(_CASES_HINT, file=sys.stderr)
         return 2
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

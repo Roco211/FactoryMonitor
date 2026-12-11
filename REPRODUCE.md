@@ -71,3 +71,16 @@ python -c "import checkdoc.conflicts as c; print(c.compare([{'quantity':'GDP','v
 3. **版本号曾经两处不一致**（`__init__.py` 0.1.0 / `pyproject.toml` 0.1.1）。day213 对齐到 0.1.2，
    守门测试在 `sandbox/day213/test_version.py`。
 4. Windows 上文件是 CRLF、clone 后是 LF——按字节比对差"行数个字节"，不是损坏。
+
+## 样例文件在哪（wheel 里有、没有）
+
+`pip install checkdoc` 只装**代码**，`cases/` 不进 wheel（day228 量过：装完在临时目录里
+`checkdoc --replay cases/example-run.json` → `rc=2 找不到文件`，只会看到 dist-info 里的 JSON）。
+
+两条路：
+
+1. **clone 仓库**（能拿全，还能读案例原文）：
+   `git clone -b checkdoc https://github.com/Roco211/FactoryMonitor`
+2. **只用 wheel**：自己准备一份 `--json` 输出，或从仓库把 `cases/example-run.json` 拷过来。
+
+缺文件时 CLI 会把仓库地址打给你看，不再只说一句"找不到文件"。

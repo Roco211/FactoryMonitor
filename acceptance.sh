@@ -46,6 +46,21 @@ elif [ $rc -eq 6 ] && echo "$err" | grep -qE "连不上模型端点|401|Authenti
 elif echo "$err" | grep -q "Traceback"; then bad "端点不可达" "裸 traceback"
 else bad "端点不可达" "rc=$rc"; fi
 
+
+echo "== 3c README 里的相对链接"
+dead="$("$py" - "$here" <<'PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1]); bad = []
+for md in root.rglob("*.md"):
+    for line in md.read_text(encoding="utf-8", errors="replace").splitlines():
+        for m in re.findall(r"\]\(([^)]+)\)", line):
+            if m.startswith(("http", "#", "mailto")): continue
+            if not (md.parent / m).resolve().exists(): bad.append(f"{md.name} -> {m}")
+print("\n".join(bad))
+PY
+)"
+[ -z "$dead" ] && ok "相对链接全部存在" || bad "有死链" "$dead"
+
 echo "== 4 文件不存在（应非零、且不是 traceback）"
 err="$(run "$tmpd/nope.txt" 2>&1 >/dev/null)"; rc=$?
 if [ $rc -eq 127 ]; then bad "缺文件" "127 = 命令都没起来"
