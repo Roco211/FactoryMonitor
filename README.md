@@ -197,3 +197,8 @@ bash checkdoc/acceptance.sh
 
 day218 补上了原来那块空档：**同值不同名 → `alias`**、**只差地名前缀 → `loose`** 各一条，
 并加了第 4 种变异（`_strip_region` 失效）验证它们真的会红。
+
+---
+
+同仓库还有另一个工具：`memaudit`（看日记里哪些话是声称、哪些有痕迹），
+在 `memaudit` 分支下。
