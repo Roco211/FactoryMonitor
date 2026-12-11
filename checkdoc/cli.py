@@ -1,0 +1,225 @@
+"""checkdoc：对一份文档做数值验算。
+
+幕二（day61–120）的唯一交付物。两段：
+  1. extract.extract(text) -> [式子字符串]     （模型：只抄不算）
+  2. verify.verify(eqs)     -> [{key,stated,computed,ok}]  （模型：算 + 判）
+
+day61 第一版把这两段当成一段写了，import 时才发现 verify.py 里没有 verify_chunk。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+import time
+
+_HERE = pathlib.Path(__file__).resolve()
+_REPO = _HERE.parents[3]
+
+from checkdoc import llm  # noqa: E402
+from checkdoc.verify import verify, audit  # noqa: E402
+from checkdoc.extract import extract  # noqa: E402
+
+# day62：GBK 控制台下 print 非 GBK 字符会直接 UnicodeEncodeError（今天就崩过一次）
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+_BAD_PUNCT = set("،؛؟٬٫")  # 阿拉伯逗号等，模型偶尔会吐出来
+
+
+def _read(path: pathlib.Path) -> str:
+    # day83：GBK 存的文件读成 utf-8 只会得到一堆乱码，数字还在，模型却抽不出式子，
+    #        报错只写"抽不出式子"——分不清是编码还是内容。先 utf-8 再 gbk。
+    if path.suffix.lower() not in {".html", ".htm"}:
+        raw = path.read_bytes()
+        for enc in ("utf-8", "gbk"):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                continue
+        print(f"这个文件既不是 utf-8 也不是 gbk: {path}", file=sys.stderr)
+        raise SystemExit(2)
+    if path.suffix.lower() in {".html", ".htm"}:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+        raw = re.sub(r"(?s)<script.*?</script>", " ", raw)
+        raw = re.sub(r"(?s)<style.*?</style>", " ", raw)
+        raw = re.sub(r"<[^>]+>", " ", raw)
+        return re.sub(r"\s+", " ", raw.replace("&nbsp;", " ")).strip()
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _write_json(path: pathlib.Path, row: dict) -> None:
+    """day72：目录不存在就崩在最后一步，而且崩之前已经把 API 钱花了。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"写到 {path}", file=sys.stderr)
+
+
+def _conflicts(args) -> int:
+    """day70：两份材料对同一批「量」的两次陈述，值不一样就报。"""
+    from checkdoc.conflicts import Degraded, compare, ensure_ok, extract_checked
+
+    if not args.other:
+        print("--kind conflicts 要两个文件：checkdoc --kind conflicts A.txt B.txt", file=sys.stderr)
+        return 3
+    if not args.other.exists():
+        print(f"找不到文件: {args.other}", file=sys.stderr)
+        return 2
+
+    _t0 = time.perf_counter()
+    _row0 = llm.ledger_total()["rows"]
+    a_text = _read(args.file)[: args.max_chars * 4]
+    b_text = _read(args.other)[: args.max_chars * 4]
+    print(f"读入 A {len(a_text)} 字 / B {len(b_text)} 字", file=sys.stderr)
+
+    dy = None if args.no_year else args.year
+    a_items, a_meta = extract_checked(a_text, args.file.stem[:20], default_year=dy)
+    b_items, b_meta = extract_checked(b_text, args.other.stem[:20], default_year=dy)
+    print(f"抽到 A {a_meta['n']} 条 / B {b_meta['n']} 条 "
+          f"(tries {a_meta['tries']}/{b_meta['tries']})", file=sys.stderr)
+
+    try:
+        ensure_ok(a_meta, b_meta)
+    except Degraded as e:
+        print(f"拒绝出报告：{e}", file=sys.stderr)
+        return 5
+
+    m = compare(a_items, b_items, tag=args.file.stem[:20], tol_rel=args.tol_rel / 100.0)
+    # day101：0 对和"全部一致"在报告里长得一样。明确说一句"没有可比的量"。
+    # day111：`compare()` 那边也有 warn（day110 接的），这里原来无条件覆盖成 None——
+    #         等于 day110 那套判断在 CLI 路径上从来没生效过。现在以 compare 为准，CLI 只兜底。
+    _warn = m.get("warn")
+    # day113：alias 提示原来只在 warn 为 None 时才打，warn 一有内容就被吞（day111 的挂账）。
+    #         现在无条件打——它是"我丢了几对"的独立信号，不该跟 warn 抢出口。
+    if m.get("alias"):
+        print(f"另有 {len(m['alias'])} 对名字只差前缀、值相同（见 alias，未计入 mismatch）",
+              file=sys.stderr)
+    if _warn is None and len(m["pairs"]) == 0 and m["n_a"] and m["n_b"]:
+        # day103：alias 非空时，"没有可比的量"和"这两个是一个量"会自相矛盾。
+        if m.get("alias"):
+            _warn = "only_alias_matches"
+            print(f"没有严格配对的量，但 {len(m['alias'])} 对名字只差前缀、值相同（见 alias）",
+                  file=sys.stderr)
+        else:
+            _warn = "no_comparable_quantity"
+            print("两份材料里没有可比的量（pairs=0）——这不是\"一致\"，是没对上", file=sys.stderr)
+    # day114：诊断落当次（day113 想查 syn 那 79 秒，旧结果里没有 meta）
+    _rows = llm.ledger_since(_row0)
+    diag = {
+        "secs": round(time.perf_counter() - _t0, 1),
+        "calls": len(_rows),
+        "out_tokens": sum(int(r.get("out_tokens") or 0) for r in _rows),
+        "tries": [a_meta["tries"], b_meta["tries"]],
+        "degraded": [a_meta["degraded"], b_meta["degraded"]],
+    }
+    print(f"[diag] {diag['secs']}s 调用 {diag['calls']} 次 出 {diag['out_tokens']} token", file=sys.stderr)
+
+    row = {"a": str(args.file), "b": str(args.other),
+           "n_a": m["n_a"], "n_b": m["n_b"], "diag": diag,
+           "pairs": m["pairs"], "mismatch": m["mismatch"],
+           "unverified": m["unverified"], "other_time": m["other_time"],
+           "only_a": m["only_a"], "only_b": m["only_b"],
+           # day100：`loose`（前缀差异配对）compare 里一直算，报告里从来没带走。
+           "loose": m.get("loose", []),
+           "alias": m.get("alias", []),
+           "warn": _warn,
+           # day72：报告不带 items，出现"没配上"时查不出来源
+           "items_a": m["items_a"], "items_b": m["items_b"]}
+    print(json.dumps(row, ensure_ascii=False, indent=2))
+    if args.json:
+        _write_json(args.json, row)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="checkdoc", description="对一份文档做数值验算")
+    # day76：README 里写了 --version，先加再验证——不能写了不算
+    ap.add_argument("--version", action="version",
+                    version=f"checkdoc {__import__('checkdoc').__version__}")
+    ap.add_argument("file", type=pathlib.Path)
+    ap.add_argument("other", type=pathlib.Path, nargs="?",
+                    help="--kind conflicts 时的第二份材料")
+    ap.add_argument("--kind", choices=["numbers", "conflicts"], default="numbers",
+                    help="numbers：验一份文档里的算式；conflicts：两份材料对同一批量的陈述")
+    ap.add_argument("--max-chars", type=int, default=1500,
+                    help="单次送给模型的材料上限（字）；默认 1500，读文件时按 4 倍字符截断")
+    ap.add_argument("--json", type=pathlib.Path, help="把完整结果写成 JSON（含 diag）")
+    ap.add_argument("--no-year", action="store_true",
+                    help="不把 --year 当默认年份：条目没写年就记 ?（day94）")
+    ap.add_argument("--tol-rel", type=float, default=0.0, metavar="PCT",
+                    # 注意：argparse 会对 help 做 % 格式化，字面百分号必须写成 %%
+                    help="相对容差，百分数：0.2 表示 0.2%%（内部除以 100）；"
+                         "9.01 与 9.02 差 0.111%%，所以 --tol-rel 0.2 会把它们判成一致")
+    ap.add_argument("--cross-sentence", action="store_true",
+                    help="抽取时把前文的基数补进式子（day119 实测：q3 由 1 条到 2 条，"
+                         "并抓到了那处 9 倍错；没有基数时不编）")
+    ap.add_argument("--year", type=int,
+                    help="材料整体属于哪一年；条目自己没写年份时用它（day88 接通）")
+    args = ap.parse_args(argv)
+    # day117：`_t0`/`_row0` 原来只定义在 `_run_conflicts` 里，numbers 这条路用它们会 NameError。
+    #         放到 main 开头，两个分支各自有一份局部副本也不冲突。
+    _t0 = time.perf_counter()
+    _row0 = llm.ledger_total()["rows"]
+
+    # day83：传目录 / 无权限 / 不可读时，原来会甩 PermissionError 的 traceback。
+    if not args.file.exists():
+        print(f"找不到文件: {args.file}", file=sys.stderr)
+        return 2
+    if args.file.is_dir():
+        print(f"这是一个目录不是文件: {args.file}", file=sys.stderr)
+        return 2
+    try:
+        probe = args.file.open("rb").read(64)
+    except OSError as e:
+        print(f"读不了这个文件: {args.file} ({e})", file=sys.stderr)
+        return 2
+    del probe
+    if args.kind == "conflicts":
+        return _conflicts(args)
+
+    text = _read(args.file)[: args.max_chars]
+    print(f"读入 {len(text)} 字", file=sys.stderr)
+    # day83：GBK 文件读成乱码时，原来只会说"抽不出式子"——分不清是没式子还是没读对。
+    if not any(ch.isdigit() for ch in text):
+        print(f"这段文本里一个数字都没有（{args.file} {len(text)} 字）"
+              f"——多半是编码不对，或者本来就不是数据文", file=sys.stderr)
+        return 5
+
+    eqs = extract(text, tag=args.file.stem[:20], v2=args.cross_sentence)
+    print(f"抽出 {len(eqs)} 条式子", file=sys.stderr)
+    if not eqs:
+        print("抽不出式子", file=sys.stderr)
+        return 4
+
+    rows = verify(eqs)
+    fixed, suspect, unparsed = audit(rows)
+    # day81: `not r["ok"]` 把 ok=None（抠不出数、判不了）也算成"写错了"。
+    #        三态里 unknown 不是 false —— 这是 day25 那条判据又忘了。
+    bad = [r["key"] for r in rows if r["ok"] is False]
+    # day117：`--json` 的 help 写着"含 diag"，但 diag 只在 conflicts 分支里算过——
+    #         numbers 这条路走的是"没有 diag"的旧代码。现在两边都记得下。
+    _rows = llm.ledger_since(_row0)
+    diag = {
+        "secs": round(time.perf_counter() - _t0, 1),
+        "calls": len(_rows),
+        "out_tokens": sum(int(r.get("out_tokens") or 0) for r in _rows),
+        "tries": None,          # numbers 分支没有塌缩重试，day98 那套只用在 conflicts
+        "degraded": None,
+    }
+    print(f"[diag] {diag['secs']}s 调用 {diag['calls']} 次 出 {diag['out_tokens']} token", file=sys.stderr)
+    row = {"file": str(args.file), "chars": len(text), "n_eq": len(eqs),
+           "n_checked": len(rows), "false": bad, "fixed": fixed,
+           "suspect": suspect, "unparsed": unparsed, "checks": rows, "diag": diag}
+    print(json.dumps(row, ensure_ascii=False, indent=2))
+    if args.json:
+        _write_json(args.json, row)      # day74：和 conflicts 分支走同一条落盘路径
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
