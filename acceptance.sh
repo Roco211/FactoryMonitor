@@ -61,6 +61,12 @@ PY
 )"
 [ -z "$dead" ] && ok "相对链接全部存在" || bad "有死链" "$dead"
 
+
+echo "== 3d 文档与代码一致（docscheck）"
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" "$py" -m checkdoc.docscheck >/tmp/acc_docs.out 2>&1
+rc=$?
+[ $rc -eq 0 ] && ok "文档与代码一致" || bad "文档与代码不一致" "$(head -3 /tmp/acc_docs.out)"
+
 echo "== 4 文件不存在（应非零、且不是 traceback）"
 err="$(run "$tmpd/nope.txt" 2>&1 >/dev/null)"; rc=$?
 if [ $rc -eq 127 ]; then bad "缺文件" "127 = 命令都没起来"
