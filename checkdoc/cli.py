@@ -105,6 +105,25 @@ def _write_json(path: pathlib.Path, row: dict) -> None:
     print(f"写到 {path}", file=sys.stderr)
 
 
+def _auto_warn(decisions) -> str | None:
+    """day273：自决层说要 `split`，但 split 没实现——不能装作没说过。"""
+    if decisions and decisions[-1].get("action") == "split":
+        return "wanted_split"
+    return None
+
+
+def _guess_year(text: str):
+    """从材料里猜一个年份：出现最多的 `20xx年`。猜不到返回 None。
+
+    day273：`retry_year` 需要年份，但人不会每次都传 --year。猜比不猜好，
+    但猜错会把"不同时点"当成"同一时点"——所以只在决定要求重抽时才用。
+    """
+    import collections
+    import re
+    hits = re.findall(r"(20\d{2})\s*年", text)
+    return collections.Counter(hits).most_common(1)[0][0] if hits else None
+
+
 def _conflicts(args) -> int:
     """day70：两份材料对同一批「量」的两次陈述，值不一样就报。"""
     from checkdoc.conflicts import Degraded, compare, ensure_ok, extract_checked
@@ -129,21 +148,54 @@ def _conflicts(args) -> int:
         print(f"读入 A {len(a_text)} 字 / B {len(b_text)} 字", file=sys.stderr)
 
     dy = None if args.no_year else args.year
+
+    def _pass(year):
+        ai, am = extract_checked(a_text, args.file.stem[:20], default_year=year)
+        bi, bm = extract_checked(b_text, args.other.stem[:20], default_year=year)
+        mm = compare(ai, bi, tag=args.file.stem[:20], tol_rel=args.tol_rel / 100.0)
+        return ai, am, bi, bm, mm
+
+    decisions = []
     try:
-        a_items, a_meta = extract_checked(a_text, args.file.stem[:20], default_year=dy)
-        b_items, b_meta = extract_checked(b_text, args.other.stem[:20], default_year=dy)
+        a_items, a_meta, b_items, b_meta, m = _pass(dy)
     except RuntimeError as e:
         return _die_llm(e)
     print(f"抽到 A {a_meta['n']} 条 / B {b_meta['n']} 条 "
           f"(tries {a_meta['tries']}/{b_meta['tries']})", file=sys.stderr)
+
+    # day273：`--auto` 接上自决层。这里只做两件它要求的事（重抽年份 / 放弃），
+    #         `split` 还没实现，遇到就退回"出报告"并记一笔。
+    if args.auto:
+        from checkdoc.decide import decide
+
+        d = decide(a_meta, b_meta, m, have_year=bool(dy))
+        decisions.append({"pass": 1, **d})
+        print(f"[auto] 第 1 次：{d['action']} — {d['why']}", file=sys.stderr)
+        if d["action"] == "retry_year" and dy is None:
+            guess = _guess_year(a_text + "\n" + b_text)
+            if guess:
+                print(f"[auto] 用 {guess} 再抽一次", file=sys.stderr)
+                try:
+                    a_items, a_meta, b_items, b_meta, m = _pass(guess)
+                except RuntimeError as e:
+                    return _die_llm(e)
+                d2 = decide(a_meta, b_meta, m, have_year=True)
+                decisions.append({"pass": 2, "year_used": guess, **d2})
+                print(f"[auto] 第 2 次：{d2['action']} — {d2['why']}", file=sys.stderr)
+                if d2["action"] == "give_up":
+                    return 5
+            else:
+                print("[auto] 材料里猜不到年份，放弃", file=sys.stderr)
+                return 5
+        elif d["action"] == "give_up":
+            print(f"[auto] 放弃：{d['why']}", file=sys.stderr)
+            return 5
 
     try:
         ensure_ok(a_meta, b_meta)
     except Degraded as e:
         print(f"拒绝出报告：{e}", file=sys.stderr)
         return 5
-
-    m = compare(a_items, b_items, tag=args.file.stem[:20], tol_rel=args.tol_rel / 100.0)
     # day101：0 对和"全部一致"在报告里长得一样。明确说一句"没有可比的量"。
     # day111：`compare()` 那边也有 warn（day110 接的），这里原来无条件覆盖成 None——
     #         等于 day110 那套判断在 CLI 路径上从来没生效过。现在以 compare 为准，CLI 只兜底。
@@ -174,6 +226,9 @@ def _conflicts(args) -> int:
         "tries": [a_meta["tries"], b_meta["tries"]],
         "degraded": [a_meta["degraded"], b_meta["degraded"]],
     }
+    if decisions and decisions[-1].get("action") == "split":
+        print("[auto] 它想分段重抽（split），但这一版没实现——报告可能不全", file=sys.stderr)
+
     print(f"[diag] {diag['secs']}s 调用 {diag['calls']} 次 出 {diag['out_tokens']} token", file=sys.stderr)
 
     row = {"a": str(args.file), "b": str(args.other),
@@ -184,7 +239,8 @@ def _conflicts(args) -> int:
            # day100：`loose`（前缀差异配对）compare 里一直算，报告里从来没带走。
            "loose": m.get("loose", []),
            "alias": m.get("alias", []),
-           "warn": _warn,
+           "warn": _warn or _auto_warn(decisions),
+           "decisions": decisions,
            # day72：报告不带 items，出现"没配上"时查不出来源
            "items_a": m["items_a"], "items_b": m["items_b"]}
     print(json.dumps(row, ensure_ascii=False, indent=2))
@@ -248,6 +304,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("file", type=pathlib.Path, nargs="?")
     ap.add_argument("other", type=pathlib.Path, nargs="?",
                     help="--kind conflicts 时的第二份材料")
+    ap.add_argument("--auto", action="store_true",
+                    help="让程序自己决定要不要重来一次（retry_year/give_up）；失败重抽会多花一次钱")
     ap.add_argument("--kind", choices=["numbers", "conflicts"], default="numbers",
                     help="numbers：验一份文档里的算式；conflicts：两份材料对同一批量的陈述")
     ap.add_argument("--max-chars", type=int, default=1500,
