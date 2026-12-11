@@ -156,6 +156,7 @@ def _conflicts(args) -> int:
         return ai, am, bi, bm, mm
 
     decisions = []
+    gave_up = None
     try:
         a_items, a_meta, b_items, b_meta, m = _pass(dy)
     except RuntimeError as e:
@@ -190,13 +191,11 @@ def _conflicts(args) -> int:
                 decisions.append({"pass": 2, "year_used": guess, **d2})
                 print(f"[auto] 第 2 次：{d2['action']} — {d2['why']}", file=sys.stderr)
                 if d2["action"] == "give_up":
-                    return 5
+                    gave_up = d2["why"]
             else:
-                print("[auto] 材料里猜不到年份，放弃", file=sys.stderr)
-                return 5
+                gave_up = "材料里猜不到年份"
         elif d["action"] == "give_up":
-            print(f"[auto] 放弃：{d['why']}", file=sys.stderr)
-            return 5
+            gave_up = d["why"]
 
     try:
         ensure_ok(a_meta, b_meta)
@@ -238,7 +237,10 @@ def _conflicts(args) -> int:
 
     print(f"[diag] {diag['secs']}s 调用 {diag['calls']} 次 出 {diag['out_tokens']} token", file=sys.stderr)
 
+    # day280：`give_up` 原来直接 return 5，连 JSON 都不写——用户只拿到"我放弃了"。
+    #         现在照常出报告，标明 partial，退出码仍是 5。
     row = {"a": str(args.file), "b": str(args.other),
+           "partial": bool(gave_up), "gave_up": gave_up,
            "n_a": m["n_a"], "n_b": m["n_b"], "diag": diag,
            "pairs": m["pairs"], "mismatch": m["mismatch"],
            "unverified": m["unverified"], "other_time": m["other_time"],
@@ -253,6 +255,9 @@ def _conflicts(args) -> int:
     print(json.dumps(row, ensure_ascii=False, indent=2))
     if args.json:
         _write_json(args.json, row)
+    if gave_up:
+        print(f"[auto] 放弃（结果标 partial）：{gave_up}", file=sys.stderr)
+        return 5
     return 0
 
 
