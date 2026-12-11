@@ -1,0 +1,10 @@
+include LICENSE
+include README.md
+include README-1page.md
+include CASES.md
+include REPRODUCE.md
+include LANDING.md
+include acceptance.sh
+recursive-include cases *.md *.json
+recursive-include docs *.md
+recursive-include tests *.py
