@@ -27,7 +27,6 @@ def main(argv=None):
         print(json.dumps(r, ensure_ascii=False, indent=1))
     else:
         print(f"对账 {r['journal']}")
-        print(f"  audited={cl.LAST.get('audited', '?')}" if False else "        print(f\"对账 {r['journal']}\")")
         for x in r["ok"]:
             print(f"  ok   {x}")
         for x in r["issues"]:
@@ -39,3 +38,7 @@ def main(argv=None):
         if not r["issues"]:
             print("  没发现对不上的地方")
     return 1 if r["issues"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
