@@ -186,21 +186,41 @@ def extract_items(text: str, tag: str, default_year: str | None = None,
     cap = max_tokens or _cap_for(text)
     last = None
     for attempt in (1, 2, 3):
-        r, ep, billed = agent_run.call(
-            msgs,
-            [],
-            None,
-            ep_name="proxy",
-            extra={
-                "max_tokens": cap,
-                "response_format": {"type": "json_schema", "json_schema": SCHEMA},
-            },
-            timeout=400,
-        )
+        try:
+            r, ep, billed = agent_run.call(
+                msgs,
+                [],
+                None,
+                ep_name="proxy",
+                extra={
+                    "max_tokens": cap,
+                    "response_format": {"type": "json_schema", "json_schema": SCHEMA},
+                },
+                timeout=400,
+            )
+        except RuntimeError as e:
+            # day279：网关把"预算全花在思考上"报成 502 空回复，走的是异常不是空 content，
+            #         所以 day149 那套翻倍重试**从来没被触发过**。这里补上。
+            if "empty reply" in str(e) or "502" in str(e):
+                print(f"[items:{tag}#{attempt}] cap={cap} 502 空回复，翻倍重试", file=sys.stderr)
+                last = (cap, "502", None)
+                cap = min(24000, cap * 2)
+                continue
+            raise
         ch = r["choices"][0]
         content = ch["message"].get("content") or ""
         u = r.get("usage") or {}
         if content.strip().startswith("{"):
+            # day279：只看"以 { 开头"不算成功——半截 JSON 也会以 { 开头，
+            #         然后在 json.loads 里炸成 JSONDecodeError，那错误跟"材料没问题"长得一样。
+            try:
+                body = json.loads(content)
+            except json.JSONDecodeError:
+                print(f"[items:{tag}#{attempt}] cap={cap} JSON 半截（{len(content)} 字符），翻倍重试",
+                      file=sys.stderr)
+                last = (cap, "bad_json", u.get("completion_tokens"))
+                cap = min(24000, cap * 2)
+                continue
             break
         print(f"[items:{tag}#{attempt}] cap={cap} finish={ch.get('finish_reason')} 空回复，翻倍重试",
               file=sys.stderr)
@@ -209,7 +229,6 @@ def extract_items(text: str, tag: str, default_year: str | None = None,
     else:
         raise RuntimeError(
             f"抽取三轮都空（最后 cap={last[0]} finish={last[1]} out={last[2]}）——这是预算/截断问题，不是材料没内容")
-    body = json.loads(content)
     print(
         f"[items:{tag}] n={len(body.get('items') or [])} out={u.get('completion_tokens')} "
         f"cost=${agent_run.metrics(r, 0)['cost']:.6f}",
