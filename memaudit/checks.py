@@ -9,8 +9,8 @@ DATE = re.compile(r"^date\s*[:：]\s*(\S+)", re.M)
 BAL = re.compile(r"余额：\s*`?\$([\d.]+)`?")
 JDAY = re.compile(r"^#\s*(\d{4}-\d{2}-\d{2})\s*day(\d+)", re.M)
 ARTIFACT = re.compile(r"^-\s*`([^`]+)`", re.M)
-SPEND_J = re.compile(r"今日：\*\*\$([\d.]+)\*\*")          # journal 的"今日：**$0.000477**"
-SPEND_M = re.compile(r"今日：\*\*\$([\d.]+)\*\*")          # money.md 同一行格式
+SPEND_J = re.compile(r"今日：\s*\$([\d.]+)")              # 先去掉 ** 再匹配（兼容 **今日：$0**）
+SPEND_M = re.compile(r"今日：\s*\$([\d.]+)")             # money.md 同（先去掉 **）
 
 
 def read(p):
@@ -54,11 +54,21 @@ def journal_facts(jp):
             "artifacts": arts}
 
 
-def run(day):
-    """day = STATE 里的 day（今天是"下一天"的号，所以 journal 是 day-1）。"""
+def run(day=None):
+    """day：日期字符串（"2027-09-02"）或 None=最新一篇。
+
+    day266：这个参数一直是装饰——签名收着它，函数体只取 `js[-1]`。
+    于是 `run("2027-09-02")` 也回最新的那篇，看起来像审计了指定日期。
+    """
     st = state_facts()
     js = sorted(x for x in (ROOT / "journal").glob("*.md") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x.stem))
-    jp = js[-1]
+    if day:
+        want = ROOT / "journal" / f"{day}.md"
+        if not want.exists():
+            raise FileNotFoundError(f"没有 journal/{day}.md（现有 {len(js)} 篇）")
+        jp = want
+    else:
+        jp = js[-1]
     jf = journal_facts(jp)
     issues, ok = [], []
 
@@ -97,10 +107,10 @@ def run(day):
     js_text = read(jp)
     # day183：同一个缺文件在两处崩（money_last 后面还有这里）。
     #         这次一并守：没 money.md 就跳过"今日花费"这一项。
-    mt = SPEND_M.search(read(ROOT / "state/money.md")) if (ROOT / "state/money.md").exists() else None
-    jt = SPEND_J.search(js_text)
-    # money.md 里"今日："出现多次（每天一节），取最后一节的金额
-    all_m = SPEND_M.findall(read(ROOT / "state/money.md"))
+    money_txt = read(ROOT / "state/money.md").replace("**", "") if (ROOT / "state/money.md").exists() else ""
+    mt = SPEND_M.search(money_txt)
+    jt = SPEND_J.search(js_text.replace("**", ""))
+    all_m = SPEND_M.findall(money_txt)
     if jt and all_m:
         if jt.group(1) != all_m[-1]:
             issues.append(f"journal 今日花费 ${jt.group(1)} ≠ money.md 最后一天 ${all_m[-1]}")

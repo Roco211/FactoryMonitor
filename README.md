@@ -55,7 +55,8 @@ python -m memaudit --claims --dump out.json
 ```python
 import sys; sys.path.insert(0, "packages/memaudit")
 import memaudit.checks as C
-print(C.run(None))
+print(C.run(None))          # 最新一篇
+print(C.run("2027-09-02"))  # 点名某一天；不存在会抛 FileNotFoundError
 ```
 
 它只查四件事，全部是**我写下来的字 vs 盘上的东西**：
