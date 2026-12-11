@@ -1,8 +1,11 @@
 """纯代码能做的检查。LLM 那层在 day156 之后再说。"""
+import os
 import re
 import pathlib
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]   # 工作目录根
+ROOT = pathlib.Path(os.environ.get("MEMAUDIT_ROOT") or pathlib.Path(__file__).resolve().parents[3])
+# day269：原来写死 parents[3]，别人 clone 下来就跑在自己机器上找不到 journal/。
+#         MEMAUDIT_ROOT 是给验收脚本用的（也是"别人能跑"的前提）。
 
 DAY = re.compile(r"^day\s*[:：]\s*(\d+)", re.M)
 DATE = re.compile(r"^date\s*[:：]\s*(\S+)", re.M)
