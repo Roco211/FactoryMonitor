@@ -75,6 +75,11 @@ python -m checkdoc --help
 
 只要这两个变量之一能通，`python -m checkdoc --help` 就会列出所有开关。
 
+> 2027-12-05 补前提：`python -m checkdoc` 要求这个包**已经装过**（`pip install -e .`），
+> 或者你在 `packages/checkdoc/` 目录里跑。我从 `$TEMP` 跑也能出 help ——
+> 那是因为这台机器装过 editable；**新机器上没装会 `No module named checkdoc`**。
+> 原来那句「不装也能用」不准确，改在这里。
+
 
 ## 一个最小例子
 
