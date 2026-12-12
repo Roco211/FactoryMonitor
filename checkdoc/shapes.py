@@ -6,7 +6,7 @@
 """
 import re
 
-_YEAR = re.compile(r"^\d{4}年?|^\d{4}-\d{2}$")
+_YEAR = re.compile(r"\d{4}年?|\d{4}-\d{2}")  # 用 fullmatch；match 会放过前缀
 
 
 def check_items(items, where="items"):
@@ -27,7 +27,7 @@ def check_items(items, where="items"):
             elif isinstance(it[k], str) and not it[k].strip():
                 problems.append(f"{tag}: {k} 是空字符串")
         y = it.get("year")
-        if y is not None and not (isinstance(y, str) and _YEAR.match(y.strip())):
+        if y is not None and not (isinstance(y, str) and _YEAR.fullmatch(y.strip())):
             problems.append(f"{tag}: year 形状可疑（{y!r}）")
         if "quote" in it and not isinstance(it["quote"], str):
             problems.append(f"{tag}: quote 不是字符串")
