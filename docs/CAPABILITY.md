@@ -9,7 +9,8 @@
 
 - **证据类型**：固定用例集，可重跑
 - **证据**：`cases.json` **20 条**，20/20 通过；`meta.infra=0`
-- **位置**：`cases.json`、`sandbox/day237/run_eval.py`
+- **位置**：`cases/cases.json`（**day354 才搬进仓库**；此前只在 `sandbox/day237/`，
+  外人拿到仓库也跑不了这条证据）、`sandbox/day237/run_eval.py`（要 key 才能跑）
 - **边界**：只验"材料自己写出了等号右边那个数"的式子；材料没写结果的不验
 
 ## 2. 找出同一份材料里两处不一致

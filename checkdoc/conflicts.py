@@ -343,7 +343,13 @@ def _strip_region(q: str) -> str:
 
 
 def compare(a_items, b_items, tag: str = "conflicts", tol_rel: float = 0.0) -> dict:
-    """收 items（不是文本）。day64 那个 bug 就是这里收错了类型还不报错。"""
+    """收 items（不是文本）。day64 那个 bug 就是这里收错了类型还不报错。
+
+    `loose`（前缀配对）为什么留着：day300 一度想删——它在我看过的几次运行里全是 `[]`。
+    day317 数了 `sandbox/**/*.json`：37 份结果里 5 份非空，其中 3 份抓到
+    "人口 6670 vs 年末人口 6669"（严格路径因前缀不同配不上）。
+    最想删的功能救回了一条真矛盾。它单独成桶、不并进 `mismatch`。
+    """
     assert isinstance(a_items, list), f"compare 收 items，收到 {type(a_items).__name__}"
     assert isinstance(b_items, list), f"compare 收 items，收到 {type(b_items).__name__}"
     # day111：模型会吐出 quantity="" 的条目（"GDP"那条），空量名进 only_b 变成 "" 这种鬼东西。
