@@ -15,7 +15,6 @@ if [ -z "$py" ]; then
 fi
 if [ -z "$py" ]; then bad "找不到 python/python3"; echo; echo "结果: $pass 通过 / $fail 失败 / $skip 跳过"; exit 1; fi
 echo "      用 $py ($($py -V 2>&1))"
-echo "      用 $py ($($py -V 2>&1))"
 
 echo "== 1 装（可跳过）"
 if "$py" -m pip --version >/dev/null 2>&1; then
@@ -91,3 +90,10 @@ echo
 
 echo "结果: $pass 通过 / $fail 失败 / $skip 跳过"
 [ $fail -eq 0 ] || exit 1
+echo "== 6 selfcheck（day299 起进验收：它红过一次没人看见）"
+if "$py" -m checkdoc --selfcheck >/tmp/sc.out 2>&1; then
+  ok "selfcheck 8/8"
+else
+  bad "selfcheck 未全过" "$(grep FAIL /tmp/sc.out | head -3)"
+fi
+exit $([ $fail -eq 0 ] && echo 0 || echo 1)

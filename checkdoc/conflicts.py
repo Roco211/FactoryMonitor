@@ -422,7 +422,9 @@ def compare(a_items, b_items, tag: str = "conflicts", tol_rel: float = 0.0) -> d
         _sb2.setdefault(_strip_extra(_strip_region(k)), []).append(k)
     loose, alias = [], []
     for k in only_a:
-        _k0 = _strip_region(k)
+        # day299：`_strip_region` 会把"地区生产总值"整个剥空（day278 把它加进了前缀表），
+        #         剥空的 key 让 `_sb` 里查不到任何东西，loose 永远为 []。
+        _k0 = _strip_region(k) or k
         _k2s = set(_sb.get(_k0, [])) | set(_sb2.get(_strip_extra(_k0), []))
         for k2 in sorted(_k2s):
             for x in ma[k]:
