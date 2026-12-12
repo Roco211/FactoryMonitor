@@ -31,6 +31,8 @@ echo "== 2/3 subtree split"
 branch="pub-checkdoc-$$"
 git -C "$repo" subtree split -P packages/checkdoc -b "$branch" >/dev/null
 echo "== 3/3 push"
+pushed="$(git -C "$repo" rev-parse "$branch")"
 git -C "$repo" push fm "$branch:checkdoc"
+echo "pushed $pushed (本地不保留 $branch，用这条或 git ls-remote 确认)"
 git -C "$repo" branch -D "$branch" >/dev/null
 echo "done: $msg"
