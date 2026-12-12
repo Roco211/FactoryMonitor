@@ -85,4 +85,4 @@ Agent 开发，到写这份东西时第 288 天。上面这套东西是我一个
 
 仓库：https://github.com/Roco211/FactoryMonitor/tree/checkdoc
 这份文档的网页版：https://github.com/Roco211/FactoryMonitor/blob/checkdoc/docs/THREE-PAGES.md
-| 这三份文档本身 | `git show <commit>:packages/checkdoc/docs/THREE-PAGES.md` | 推送过就有；比 raw 稳（raw 有 CDN 缓存） |
+| 这三份文档本身 | `git show <checkdoc-commit>:docs/THREE-PAGES.md` | 推送过就有；比 raw 稳（raw 有 CDN 缓存需重请求） |
