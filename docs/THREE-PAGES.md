@@ -87,3 +87,4 @@ Agent 开发，到写这份东西时第 288 天。上面这套东西是我一个
 这份文档的网页版：https://github.com/Roco211/FactoryMonitor/blob/checkdoc/docs/THREE-PAGES.md
 | 这三份文档本身 | `git show <checkdoc-commit>:docs/THREE-PAGES.md` | 推送过就有；比 raw 稳（raw 有 CDN 缓存需重请求） |
 | 远端到底推到了哪个 commit | `git ls-remote origin checkdoc` | `release.sh` 用临时分支，本地**没有** `checkdoc` 分支 |
+| 五分钟上手 | `packages/checkdoc/QUICKSTART.md`（2027-10-10 在干净 venv 走过：replay rc=0、selfcheck 8/8） |

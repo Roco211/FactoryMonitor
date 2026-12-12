@@ -42,6 +42,8 @@ bash demo.sh
 ```powershell
 pip install requests            # 唯一的外部依赖（venv 实测：缺它直接 ModuleNotFoundError）
 cd checkdoc && pip install -e . # 可选；装上后 `checkdoc` 命令可用，不装就用 python -m
+五分钟版：`QUICKSTART.md`（三条命令，前两条不联网）
+
 python -m checkdoc --help
 
 > 2027-10-05 在**干净 venv**（`python -m venv`，无任何包）里走过一遍：
