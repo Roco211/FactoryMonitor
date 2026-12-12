@@ -69,6 +69,20 @@ def t_loose_region_prefix():
     assert not r["mismatch"], f"loose 不该并进 mismatch，实际 {r['mismatch']}"
 
 
+def t_extraction_shape():
+    # day303：抽取侧的第一条自检——**只管形状，不管抽得对不对**。
+    from .shapes import check_items
+    good = [{"quantity": "城镇人口", "value": "94350", "year": "2024", "quote": "…"}]
+    assert check_items(good) == [], check_items(good)
+    bad = [
+        {"quantity": "城镇人口"},                       # 缺 value
+        {"quantity": "", "value": "1"},                 # 空 quantity
+        {"quantity": "a", "value": "b", "year": 2024},  # year 是数字
+    ]
+    problems = check_items(bad)
+    assert len(problems) == 3, problems
+
+
 TESTS = [
     ("同值不同名 → alias", t_alias_same_value),
     ("只差地名前缀 → loose", t_loose_region_prefix),
@@ -78,6 +92,7 @@ TESTS = [
     ("无年份进 unverified", t_unverified),
     ("城镇/乡村 不误配", t_no_false_merge),
     ("归一化保留城乡", t_norm_keeps_place),
+    ("抽取结果形状（day303 新增）", t_extraction_shape),
 ]
 
 
