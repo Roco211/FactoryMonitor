@@ -56,9 +56,12 @@ python -m checkdoc --help
 - **免费匿名端点**：`http://text.pollinations.ai/openai`，不需要 key，但**不稳定**
   （我这边实测偶发 502 与空回复）。仅供先跑通看看，别拿它做正事。
 
-  2027-06-29 实测（132 字材料）：`CHECKDOC_BASE_URL=https://text.pollinations.ai
+  2027-06-29 实测（132 字材料）：`CHECKDOC_BASE_URL=https://text.pollinations.ai/openai
   CHECKDOC_MODEL=openai`，24 秒、2 次调用、2188 输出 token，抽出 **1 条**式子
   （毛利率 `(1240-872)/1240`，算 29.677% 对写 29.7%，判 `ok`）。
+
+> 2027-10-06 更正：`CHECKDOC_BASE_URL` 少写 `/openai` 会得到
+> `<pre>Cannot POST /chat/completions</pre>`（rc=6）。**这个例子我写了 3 个多月，今天第一次真跑。**
   **这份材料里能验的只有这 1 条，它没漏。** 规则是"等号右边必须是材料里写出来的值"：
   毛利率 29.7% 写了，所以能验；同比 18% 要去年同期的数、环比要算出 -7.5%（材料里没写这个数），
   都不算"可验"。我 day199 说"还有两条"、day200 改成"还有一条"、day201 才看清**一条都没漏**——
