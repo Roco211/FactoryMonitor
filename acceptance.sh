@@ -92,7 +92,7 @@ echo "结果: $pass 通过 / $fail 失败 / $skip 跳过"
 [ $fail -eq 0 ] || exit 1
 echo "== 6 selfcheck（day299 起进验收：它红过一次没人看见）"
 if "$py" -m checkdoc --selfcheck >/tmp/sc.out 2>&1; then
-  ok "selfcheck 8/8"
+  ok "selfcheck $(tail -1 /tmp/sc.out | tr -d '\n')"
 else
   bad "selfcheck 未全过" "$(grep FAIL /tmp/sc.out | head -3)"
 fi

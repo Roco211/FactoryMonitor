@@ -22,8 +22,10 @@ def check_items(items, where="items"):
         for k in ("quantity", "value"):
             if k not in it:
                 problems.append(f"{tag}: 缺字段 {k}")
-            elif not isinstance(it[k], str) or not it[k].strip():
-                problems.append(f"{tag}: {k} 不是非空字符串（{it[k]!r}）")
+            elif isinstance(it[k], bool) or not isinstance(it[k], (str, int, float)):
+                problems.append(f"{tag}: {k} 不是字符串/数字（{it[k]!r}）")
+            elif isinstance(it[k], str) and not it[k].strip():
+                problems.append(f"{tag}: {k} 是空字符串")
         y = it.get("year")
         if y is not None and not (isinstance(y, str) and _YEAR.match(y.strip())):
             problems.append(f"{tag}: year 形状可疑（{y!r}）")
