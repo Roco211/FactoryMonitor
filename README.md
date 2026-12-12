@@ -40,8 +40,14 @@ bash demo.sh
 
 
 ```powershell
-cd checkdoc && pip install -e .     # 可选；不装也能用 python -m checkdoc
+pip install requests            # 唯一的外部依赖（venv 实测：缺它直接 ModuleNotFoundError）
+cd checkdoc && pip install -e . # 可选；装上后 `checkdoc` 命令可用，不装就用 python -m
 python -m checkdoc --help
+
+> 2027-10-05 在**干净 venv**（`python -m venv`，无任何包）里走过一遍：
+> `python -m checkdoc --help` → `ModuleNotFoundError: No module named 'requests'`；
+> `pip install requests` 后同一条命令 rc=0。**"不装也能用"是我 8 个月的错觉。**
+
 ```
 
 需要 Python 3.11+ 与一个能用的模型端点，二选一：
