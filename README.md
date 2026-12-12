@@ -1,3 +1,5 @@
+> **状态（2027-10-15）**：三个工具（`checkdoc`/`memaudit`/`paircheck` 历史），**0 个用户**，作者在找工作。最后更新见本文件底部 commit。
+
 # checkdoc
 
 
